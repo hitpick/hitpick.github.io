@@ -212,7 +212,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const mem = { get(k, d) { try { return JSON.parse(localStorage.getItem('hp_' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('hp_' + k, JSON.stringify(v)); } catch {} } };
 const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const name = v => lang === 'ko' ? v.ko : v.title;
-const len = v => v.len.replace(/parts/, T.parts);
+const len = v => v.len.replace(/parts/, T.parts).replace(/ ?episodes/, (lang === 'ko' ? '' : ' ') + T.episodes);
 const kind = v => T[v.kind];
 const actors = v => v.cast.split(', ').filter(n => !/^(Web drama|KBS Drama Special)$/.test(n));
 const hash = s => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
@@ -252,11 +252,11 @@ async function play(v, n = 0) {
   const at = mem.get('at_' + v.id, null);
   const fail = e => { stop(); if (route.id !== v.id) return; if ([100, 101, 150].includes(e?.data)) { bad.add(v.id); mem.set('bad', [...bad]); } box.innerHTML = `<div class="fail"><strong>${T.fail}</strong><button class="bt on" data-next>${T.next}</button><a class="bt" target="_blank" rel="noopener" href="${watchUrl(v, n)}">${T.yt}</a></div>`; };
   const vars = { autoplay: 1, playsinline: 1, rel: 0, hl: lang, cc_lang_pref: lang, origin: location.origin };
-  if (v.list) Object.assign(vars, { listType: 'playlist', list: v.list, index: at?.n || 0 });
+  if (v.list) Object.assign(vars, { listType: 'playlist', list: v.list, ...(v.v.length && !at?.n ? {} : { index: at?.n || 0 }) });
   if (at && (v.list || at.n === n)) vars.start = Math.floor(at.s);
   try { await api(); } catch { return fail(); }
   if (route.id !== v.id || !box.isConnected) return;
-  player = new YT.Player(box.firstChild, { width: '100%', height: '100%', ...(v.list ? {} : { videoId: v.v[n] }), playerVars: vars, events: {
+  player = new YT.Player(box.firstChild, { width: '100%', height: '100%', ...(v.list && (!v.v.length || at?.n) ? {} : { videoId: v.v[n] }), playerVars: vars, events: {
     onStateChange: e => {
       clearInterval(timer);
       const i = v.list ? Math.max(0, player.getPlaylistIndex?.() ?? 0) : n;
@@ -281,7 +281,7 @@ const pages = {
     const saved = mem.get('save', []).includes(id), poster = HP.preview ? `<img alt="" src="${art(v)}">` : `<img alt="" src="${thumb(v, 1)}">`;
     const start = HP.preview ? `<a class="go" target="_blank" rel="noopener" href="${watchUrl(v)}">${icon}<span>${T.noplay}</span></a>` : `<button class="go" data-play aria-label="${T.play}">${icon}</button>`;
     return `<article class="watch"><div class="box">${poster}${start}</div><div class="pad"><h1>${esc(name(v))}</h1><p class="hook">${esc(v.h[lang])}</p>
-<p class="meta">${[lang === 'ko' ? v.title : v.ko, v.y, len(v), kind(v), v.en ? T.sub : T.kr].filter((x, i, a) => x && x !== name(v)).map(esc).join(' · ')}</p>
+<p class="meta">${[lang === 'ko' ? v.title : v.ko, v.y, len(v), kind(v), [T.kr, T.sub, T.sub2][v.en]].filter((x, i, a) => x && x !== name(v)).map(esc).join(' · ')}</p>
 ${actors(v).length ? `<p class="meta">${T.with} ${actors(v).map(a => `<a href="${url('stars/' + slug(a) + '/')}" data-go="stars/${slug(a)}/">${esc(a)}</a>`).join(', ')}</p>` : ''}
 <p class="meta">YouTube · ${esc(v.ch)}</p>
 <div class="act">${!HP.preview && v.v.length > 1 ? v.v.map((_, i) => `<button class="bt" data-part="${i}" aria-pressed="false">${T.part} ${i + 1}${lang === 'ko' ? '부' : ''}</button>`).join('') : ''}<button class="bt" data-save aria-pressed="${saved}">${saved ? T.saved : T.save}</button><button class="bt" data-share>${T.share}</button><a class="bt" target="_blank" rel="noopener" href="${watchUrl(v)}">${T.yt}</a></div>
