@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://hitpick.github.io/sitemap.xml

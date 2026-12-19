@@ -1,0 +1,357 @@
+// 주인이 고른 첫 화면 '빛의 선'을 그리는 코드. 색과 비율을 바꾸지 않는다
+// layout(폭, 높이) -> 묶음(block)의 자리. 묶음 하나가 같은 종류의 영상 1~3칸이다.
+// 밀 때는 group(left, mid, right)이 같은 묶음이 전부 같이 돈다
+//  drawH(자리, 신호) -> SVG 글자
+function layout(aw, ah) {
+  const wide = aw > ah * 0.8;                              // 큰 화면
+  const W = wide ? Math.min(aw - 80, ah * 1.35) : aw - 24, H = ah - 20, x = (aw - W) / 2, y = 8;
+  const s = W * (wide ? 0.3 : 0.275), mw = W - 2 * s;      // 세로줄 폭, 가운데 폭
+  const bar = H * (wide ? 0.2 : 0.17), half = (H - bar) / 2;
+  const X = [x, x + s, x + s + mw, x + W], Y = [y, y + half, y + half + bar, y + H];
+  const r = wide ? 28 : 20, p = wide ? 11 : 7, g = 7, mid2 = wide ? 22 : 18, blocks = [];   // mid2: 세로줄의 위아래 사이
+  const put = (group, zone, col, rows, l, t, w, h, gap, radius, cell) => blocks.push({ group, zone, col, rows, l, t, w, h, gap, step: (h + gap) / rows, radius, cell });
+  const C = wide ? 2 : 1, vw = (s - 2 * p - (C - 1) * g) / C, hh = (H - 2 * p - mid2) / 2;    // hh: 위 묶음과 아래 묶음의 높이
+  const n = Math.max(1, Math.round((hh + g) / (vw * 1.7 + g))), cr = `${Math.max(8, r - p)}px`;
+  for (const [group, left, a, b] of [['left', X[0], 'short_drama', 'full_drama'], ['right', X[2], 'fun', 'star']]) for (let c = 0; c < C; c++) {
+    put(group, a, c, n, left + p + c * (vw + g), y + p, vw, hh, g, cr, cr);
+    put(group, b, c, n, left + p + c * (vw + g), y + p + hh + mid2, vw, hh, g, cr, cr);
+  }
+  const k = wide ? 3 : 2, cw = (mw - (k - 1) * g) / k;
+  for (let j = 0; j < k; j++) put('mid', 'hidden', j, 1, X[1] + j * (cw + g), Y[1] + p, cw, bar - 2 * p, g, '10px', '10px');
+  const gap = wide ? 20 : 10, an = wide ? 46 : 32, sb = wide ? 20 : 15, left = X[1] + gap, w = mw - 2 * gap;
+  const tv = { l: left, t: y + an, w, h: Y[1] - gap - y - an };
+  const top = Y[2] + gap + sb + (wide ? 18 : 12), slate = { l: left, t: top, w, h: Y[3] - top };
+  for (const [zone, b] of [['hit', tv], ['pick', slate]]) {
+    const G = 6, hw = (b.w - 10 - G) / 2;                    // 폰은 위아래 2개, 큰 화면은 옆으로 2개
+    if (wide) for (let j = 0; j < 2; j++) put('mid', zone, j, 1, b.l + 5 + j * (hw + G), b.t + 5, hw, b.h - 10, G, j ? '4px 12px 12px 4px' : '12px 4px 4px 12px', '4px');
+    else put('mid', zone, 0, 2, b.l + 5, b.t + 5, b.w - 10, b.h - 10, G, '12px', '4px');
+  }
+  const mid = left + w / 2;                                // 안테나를 누르는 자리. TV 화면과 겹치지 않는다
+  return { aw, ah, wide, X, Y, r, an, sb, tv, slate, blocks, antenna: { l: mid - 48, t: tv.t - 44, w: 96, h: 44 } };
+}
+
+function drawH(o, signal = false) {
+  const { X, Y, r, tv, slate, an, sb } = o, q = (a, b, c, d) => `Q${a} ${b} ${c} ${d}`;
+  const d = `M${X[0] + r} ${Y[0]}H${X[1] - r}${q(X[1], Y[0], X[1], Y[0] + r)}V${Y[1] - r}${q(X[1], Y[1], X[1] + r, Y[1])}H${X[2] - r}${q(X[2], Y[1], X[2], Y[1] - r)}V${Y[0] + r}${q(X[2], Y[0], X[2] + r, Y[0])}H${X[3] - r}${q(X[3], Y[0], X[3], Y[0] + r)}V${Y[3] - r}${q(X[3], Y[3], X[3] - r, Y[3])}H${X[2] + r}${q(X[2], Y[3], X[2], Y[3] - r)}V${Y[2] + r}${q(X[2], Y[2], X[2] - r, Y[2])}H${X[1] + r}${q(X[1], Y[2], X[1], Y[2] + r)}V${Y[3] - r}${q(X[1], Y[3], X[1] - r, Y[3])}H${X[0] + r}${q(X[0], Y[3], X[0], Y[3] - r)}V${Y[0] + r}${q(X[0], Y[0], X[0] + r, Y[0])}z`;
+  const mid = tv.l + tv.w / 2, ay = tv.t - an + 10, st = slate.w / 9;
+  const box = b => `<rect x="${b.l}" y="${b.t}" width="${b.w}" height="${b.h}" rx="17" fill="#05060b" stroke="url(#l)" stroke-width="1.4"/>`;
+  const tip = (cx, c) => signal ? `<g class="signal"><circle cx="${cx}" cy="${ay}" r="9" fill="${c}" opacity=".7" filter="url(#b2)"/><circle cx="${cx}" cy="${ay}" r="3.2" fill="#fff"/></g>` : '';
+  const word = (t, cx, cy) => `<text x="${cx}" y="${cy}" text-anchor="middle" font-family="system-ui,sans-serif" font-size="${sb * 0.82}" font-weight="800" letter-spacing="1" fill="#eef2ff">${t}</text>`;
+  let z = ''; for (let j = 0; j < 5; j++) z += `M${j * 2 * st} 0h${st}l${-sb * 0.5} ${sb}h${-st}z`;
+  return `<svg aria-hidden="true" width="${o.aw}" height="${o.ah}" style="position:absolute;inset:0;overflow:visible">
+  <style>.signal{animation:sig 1.8s ease-in-out infinite}@keyframes sig{50%{opacity:.25}}@media(prefers-reduced-motion:reduce){.signal{animation:none}}</style>
+  <defs><linearGradient id="l" x2="1" y2=".35"><stop stop-color="#20c4ff"/><stop offset=".5" stop-color="#9a8bff"/><stop offset="1" stop-color="#ff4fc3"/></linearGradient>
+  <filter id="b" x="-60%" y="-30%" width="220%" height="160%"><feGaussianBlur stdDeviation="30"/></filter><filter id="b2" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="5"/></filter></defs>
+  <path d="${d}" fill="url(#l)" opacity=".42" filter="url(#b)"/><path d="${d}" fill="none" stroke="url(#l)" stroke-width="5" opacity=".7" filter="url(#b2)"/><path d="${d}" fill="#05060b" stroke="url(#l)" stroke-width="1.8"/>
+  ${box(tv)}${box(slate)}<path d="M${mid - an * 0.75} ${ay}L${mid} ${tv.t}L${mid + an * 0.75} ${ay}" fill="none" stroke="#b9b4ff" stroke-width="1.5" stroke-linecap="round"/>${tip(mid - an * 0.75, '#39c8ff')}${tip(mid + an * 0.75, '#ff6fd6')}${word('HIT', mid, ay + sb * 0.3)}
+  <g transform="translate(${slate.l} ${slate.t - sb - 4}) rotate(-5 0 ${sb})"><rect width="${slate.w}" height="${sb}" rx="3" fill="#05060b" stroke="#9a8bff"/><path d="${z}" fill="#b9b4ff" clip-path="inset(0 round 3px)"/><rect x="${slate.w / 2 - sb * 1.75}" y="0.5" width="${sb * 3.5}" height="${sb - 1}" fill="#05060b"/>${word('PICK', slate.w / 2, sb * 0.79)}</g></svg>`;
+}
+
+// 첫 화면을 움직이는 코드. 밀기, 슬롯머신, H 버튼, 되돌리기
+// board = makeBoard(칸을 넣을 곳, { feeds, pos, onOpen(영상, 칸), onRoom(), onRest(멈춘 뒤 보이는 영상들) })
+// feeds = { short_drama, full_drama, fun, star, hit, pick, hidden }   영상 = { id, title, image, hook, star }
+// board.spin()  board.signal(true)  board.pos()  board.stop()
+
+
+const GROUPS = ['left', 'mid', 'right'];
+const STOP = { left: 900, mid: 1300, right: 1700 };        // 전체 돌리기에서 줄이 멈추는 때 (밀리초). 왼쪽부터 선다
+const EXTRA = { left: 12, mid: 16, right: 20 };            // 전체 돌리기에서 스쳐 지나가는 칸 수
+const MAX = 12, TAP = 10, SWIPE = 24;                      // 한 번에 최대 칸, 누르기로 보는 거리, 밀기로 보는 거리(px)
+const mod = (a, n) => ((a % n) + n) % n;
+const still = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+function makeBoard(root, { feeds, pos = {}, onOpen, onRoom, onRest = () => {} }) {
+  let o, on = false, drag = null, wheelAt = 0, rest = 0;
+  const G = Object.fromEntries(GROUPS.map(g => [g, { p: 0, blocks: [], raf: 0, spin: null }]));
+  // 줄마다 나올 차례. skip: 다른 자리에 이미 보여서 잠깐 미룬 것
+  const src = Object.fromEntries(Object.keys(feeds).map(z => [z, { n: pos[z] || 0, skip: [] }]));
+  root.style.position = 'relative'; root.style.touchAction = 'none';
+
+  const onScreen = (me, mk) => {                           // 지금 보이거나 곧 보일 영상 번호. me의 mk번 칸은 뺀다
+    const s = new Set();
+    for (const g of GROUPS) for (const b of G[g].blocks) {
+      const f = G[g].spin?.base ?? Math.floor(G[g].p), to = f + b.rows * (G[g].spin ? 2 : 1);   // 도는 중이면 멈출 영상까지
+      for (let k = f; k <= to; k++) if (b.got.has(k) && !(b === me && k === mk)) s.add(b.got.get(k)?.id);
+    }
+    return s;
+  };
+  const next = zone => {                                   // 차례대로 꺼내되, 화면에 이미 있는 것은 다음으로 미룬다
+    const list = feeds[zone], c = src[zone], used = onScreen();
+    if (!list?.length) return null;
+    for (let i = 0; i < c.skip.length; i++) if (!used.has(c.skip[i].id)) return c.skip.splice(i, 1)[0];
+    for (let i = 0; i < list.length; i++) {
+      const v = list[c.n++ % list.length];
+      if (!used.has(v.id)) return v;
+      if (!c.skip.includes(v)) c.skip.push(v);
+    }
+    return list[mod(c.n++, list.length)];
+  };
+  const itemAt = (g, b, k) => {
+    const s = G[g].spin;
+    if (s && k >= s.base + b.rows && k < s.base + b.rows + s.extra) return feeds[b.zone][mod(k + b.col * 5, feeds[b.zone].length)]; // 스쳐 가는 그림
+    const r = s && k >= s.base + b.rows + s.extra ? k - s.extra : k;
+    if (r > b.hi && b.got.has(r) && onScreen(b, r).has(b.got.get(r)?.id)) {                  // 되돌렸다 다시 올 때 그사이 다른 자리에 나온 것이면 바꾼다
+      src[b.zone].skip.push(b.got.get(r)); b.got.delete(r);
+    }
+    if (!b.got.has(r)) b.got.set(r, r < 0 ? feeds[b.zone][mod(r, feeds[b.zone].length)] : next(b.zone));
+    return b.got.get(r);
+  };
+
+  function fill(el, v, b) {
+    if (el.item === v) return;
+    el.item = v; el.replaceChildren(); el.setAttribute('aria-label', v?.title || v?.hook || '영상');
+    if (!v) return;
+    if (v.paint) v.paint(el, b);
+    else if (v.image) { const i = new Image(); i.src = v.image; i.alt = ''; i.draggable = false; el.append(i); }
+    else { const h = document.createElement('span'); h.className = 'card'; h.textContent = v.hook; el.append(h); }  // 그림이 없는 영상은 HitPick 카드
+    if ((b.zone === 'hit' || b.zone === 'pick') && v.title) { const t = document.createElement('p'); t.textContent = v.title; el.append(t); }
+  }
+  function draw(g) {
+    const { p, blocks } = G[g], f = Math.floor(p);
+    for (const b of blocks) for (let k = f; k <= f + b.rows; k++) {
+      const el = b.els[mod(k, b.rows + 1)], seen = k - p < b.rows - 0.01;
+      fill(el, itemAt(g, b, k), b);
+      el.style.transform = `translate3d(0,${(k - p) * b.step}px,0)`;
+      el.tabIndex = seen ? 0 : -1; el.setAttribute('aria-hidden', !seen);
+    }
+    if (!G[g].spin) for (const b of blocks) b.hi = f + b.rows;
+  }
+  function settled() {
+    clearTimeout(rest);
+    rest = setTimeout(() => onRest(GROUPS.flatMap(g => G[g].blocks.flatMap(b => Array.from({ length: b.rows }, (_, j) => b.got.get(G[g].p + j)))).filter(Boolean)), 1000);
+  }
+  function go(g, to, ms, done) {
+    const s = G[g], from = s.p, t0 = performance.now(); cancelAnimationFrame(s.raf); clearTimeout(rest);
+    const end = () => { s.p = to; s.raf = 0; done?.(); draw(g); if (GROUPS.every(x => !G[x].raf)) settled(); };
+    if (still() || !ms) return end();
+    const step = now => {
+      const t = Math.min(1, Math.max(0, (now - t0) / ms));
+      if (t === 1) return end();
+      s.p = from + (to - from) * (1 - (1 - t) ** 3); draw(g); s.raf = requestAnimationFrame(step);
+    };
+    s.raf = requestAnimationFrame(step);
+  }
+  const move = (g, n) => !G[g].spin && go(g, Math.round(G[g].p) + n, Math.min(1400, 400 + 85 * Math.abs(n)));
+
+  // H 버튼: 전부 새 영상으로. 멈춘 뒤 아래로 내리면 돌리기 전 영상이 나온다
+  function spin() {
+    if (drag || GROUPS.some(g => G[g].spin)) return;
+    for (const g of GROUPS) { const s = G[g]; cancelAnimationFrame(s.raf); s.raf = 0; s.p = Math.round(s.p); draw(g); }
+    for (const g of GROUPS) {
+      const s = G[g], rows = Math.max(...s.blocks.map(b => b.rows)), extra = EXTRA[g] * (rows > 1 ? 1 : 0.5) | 0;
+      s.spin = { base: s.p, extra };
+      for (const b of s.blocks) for (let j = 0; j < b.rows; j++) itemAt(g, b, s.p + rows + extra + j);   // 멈출 영상을 미리 정한다
+      go(g, s.p + rows + extra, STOP[g], () => { s.p -= extra; s.spin = null; });
+    }
+  }
+
+  function build() {
+    if (!root.clientWidth || !root.clientHeight) return;
+    o = layout(root.clientWidth, root.clientHeight);
+    const keep = {}; for (const g of GROUPS) { const s = G[g]; cancelAnimationFrame(s.raf); s.raf = 0;
+      if (s.spin) { s.p = s.spin.base; s.spin = null; } s.p = Math.round(s.p); s.blocks.forEach(b => { keep[b.zone + b.col] = b.got; }); s.blocks = []; }
+    root.innerHTML = drawH(o, on);
+    for (const b0 of o.blocks) {
+      const b = { ...b0, got: keep[b0.zone + b0.col] || new Map(), els: [], hi: 0 }, box = document.createElement('div');
+      box.className = 'reel'; box.dataset.g = b.group; box.dataset.zone = b.zone;
+      box.style.cssText = `position:absolute;overflow:hidden;left:${b.l}px;top:${b.t}px;width:${b.w}px;height:${b.h}px;border-radius:${b.radius}`;
+      for (let j = 0; j <= b.rows; j++) { const el = document.createElement('button'); el.className = 'cell';
+        el.style.cssText = `position:absolute;left:0;top:0;width:${b.w}px;height:${b.step - b.gap}px;border-radius:${b.cell}`; b.els.push(el); box.append(el); }
+      root.append(box); G[b.group].blocks.push(b);
+    }
+    const a = document.createElement('button'); a.className = 'antenna'; a.setAttribute('aria-label', '우리 방'); a.onclick = () => onRoom?.();
+    a.style.cssText = `position:absolute;left:${o.antenna.l}px;top:${o.antenna.t}px;width:${o.antenna.w}px;height:${o.antenna.h}px;background:none;border:0`;
+    root.append(a); GROUPS.forEach(draw); settled();
+  }
+
+  // 손가락이 어느 줄에 있나. 칸 밖이나 틈이어도 그 줄로 본다
+  const groupAt = x => { const r = x - root.getBoundingClientRect().left; return r < o.X[1] ? 'left' : r > o.X[2] ? 'right' : 'mid'; };
+  root.addEventListener('pointerdown', e => {
+    if (drag || e.button || e.target.closest('.antenna')) return;
+    const g = groupAt(e.clientX), s = G[g]; if (s.spin) return;
+    const moving = !!s.raf; cancelAnimationFrame(s.raf); s.raf = 0; clearTimeout(rest);
+    drag = { id: e.pointerId, g, y0: e.clientY, p0: s.p, step: s.blocks[0].step, cell: moving ? null : e.target.closest('.cell'), far: 0, log: [[e.timeStamp, e.clientY]] };
+    try { root.setPointerCapture(e.pointerId); } catch {}
+  });
+  root.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dy = drag.y0 - e.clientY; drag.far = Math.max(drag.far, Math.abs(dy));
+    drag.log.push([e.timeStamp, e.clientY]); while (drag.log.length > 2 && e.timeStamp - drag.log[0][0] > 90) drag.log.shift();
+    if (drag.far > TAP) { G[drag.g].p = drag.p0 + Math.max(-MAX, Math.min(MAX, dy / drag.step)); draw(drag.g); }
+  });
+  const up = e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag, s = G[d.g]; drag = null;
+    if (e.type === 'pointerup' && d.far <= TAP) { s.p = Math.round(s.p); draw(d.g); settled(); if (d.cell?.item) onOpen?.(d.cell.item, d.cell); return; }
+    const dy = d.y0 - e.clientY, [t1, y1] = d.log[0], v = e.type === 'pointerup' ? (y1 - e.clientY) / Math.max(16, e.timeStamp - t1) : 0;  // px/ms
+    let n = Math.round(dy / d.step + v * 1000 * 0.35 / d.step);
+    if (e.type === 'pointerup' && Math.abs(dy) >= SWIPE && Math.sign(n) !== Math.sign(dy)) n = Math.sign(dy);
+    n = Math.max(-MAX, Math.min(MAX, n));
+    go(d.g, Math.round(d.p0) + n, Math.min(1400, 400 + 85 * Math.abs(n)));
+  };
+  root.addEventListener('pointerup', up); root.addEventListener('pointercancel', up);
+  root.addEventListener('click', e => { const c = e.target.closest('.cell'); if (e.detail === 0 && c?.item) onOpen?.(c.item, c); });   // 키보드로 누를 때
+  root.addEventListener('keydown', e => { const r = e.target.closest?.('.reel'), n = { ArrowUp: -1, ArrowDown: 1 }[e.key]; if (r && n) { e.preventDefault(); move(r.dataset.g, n); } });
+  root.addEventListener('wheel', e => { e.preventDefault(); if (e.timeStamp - wheelAt < 140 || !e.deltaY) return; wheelAt = e.timeStamp; move(groupAt(e.clientX), Math.sign(e.deltaY)); }, { passive: false });
+  const ro = new ResizeObserver(build); ro.observe(root);
+  return {
+    spin, move,
+    signal(v) { on = v; root.querySelector('svg')?.replaceWith(document.createRange().createContextualFragment(drawH(o, on)).firstElementChild); },
+    pos: () => Object.fromEntries(Object.entries(src).map(([z, c]) => [z, c.n % (feeds[z].length || 1)])),
+    shown: () => GROUPS.flatMap(g => G[g].blocks.flatMap(b => Array.from({ length: b.rows }, (_, j) => ({ zone: b.zone, id: b.got.get(Math.round(G[g].p) + j)?.id })))),
+    busy: () => GROUPS.some(g => G[g].raf),
+    stop() { ro.disconnect(); GROUPS.forEach(g => cancelAnimationFrame(G[g].raf)); clearTimeout(rest); }
+  };
+}
+
+// HitPick 화면 코드. 첫 화면은 h.js와 reel.js가 그리고 움직인다
+// HP = { preview, base(사이트 뿌리 주소), lang, ui, data, art(미리보기 그림) }
+const HP = window.HP, $ = s => document.querySelector(s), LANGS = { en: 'English', hi: 'हिन्दी', id: 'Indonesia', ko: '한국어' };
+let lang = HP.lang, T = HP.ui[lang], D = [], byId = {}, board, player, timer, route;
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const mem = { get(k, d) { try { return JSON.parse(localStorage.getItem('hp_' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('hp_' + k, JSON.stringify(v)); } catch {} } };
+const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const name = v => lang === 'ko' ? v.ko : v.title;
+const len = v => v.len.replace(/parts/, T.parts);
+const kind = v => T[v.kind];
+const actors = v => v.cast.split(', ').filter(n => !/^(Web drama|KBS Drama Special)$/.test(n));
+const hash = s => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+const bad = new Set(mem.get('bad', []));                       // 이 기기에서 재생이 막힌 영상. 첫 화면에 다시 내지 않는다
+
+// ---- 주소 ----
+const prefix = l => HP.base + (l === 'en' ? '' : l + '/');
+const url = (p, l = lang) => HP.preview ? '#' + (p.replace(/\/$/, '').replace(/\//g, '-') || 'home') : prefix(l) + p;
+function read() {
+  let p = HP.preview ? decodeURIComponent(location.hash.slice(1)).replace(/^(d|stars)-/, '$1/') : location.pathname.slice(prefix(lang).length);
+  const [a, b] = p.replace(/\/$/, '').split('/');
+  return { page: !a || a === 'home' ? 'home' : a, id: b };
+}
+function go(p, replace) { const u = url(p); HP.preview ? (location.hash = u.slice(1)) : (history[replace ? 'replaceState' : 'pushState']({}, '', u), show()); }
+
+// ---- 그림 ----
+const thumb = (v, small) => `https://i.ytimg.com/vi/${v.t}/${small ? 'mqdefault' : 'maxresdefault'}.jpg`;
+const art = v => { const k = Object.keys(HP.art); return HP.art[k[hash(v.id) % k.length]]; };
+const img = v => HP.preview ? `<img alt="" src="${art(v)}">` : `<img alt="" loading="lazy" src="${thumb(v, 1)}">`;
+function paint(el, b) {
+  const v = el.item, i = new Image(); i.alt = ''; i.draggable = false;
+  const big = b.zone === 'hit' || b.zone === 'pick';
+  if (HP.preview) { i.src = art(v); el.append(i); if (!big) { const e = document.createElement('em'); e.textContent = name(v); el.append(e); } return; }
+  const low = () => { i.onload = i.onerror = null; i.src = thumb(v, 1); };
+  i.onerror = low; i.onload = () => { if (i.naturalWidth <= 120) low(); }; i.src = thumb(v); el.append(i);
+}
+
+// ---- 재생 ----
+const script = src => script[src] ??= new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.append(s); });
+async function api() { if (window.YT?.Player) return; const r = new Promise(ok => { window.onYouTubeIframeAPIReady = ok; }); await script('https://www.youtube.com/iframe_api'); if (!window.YT?.Player) await r; }
+const watchUrl = (v, n = 0) => v.list ? `https://www.youtube.com/playlist?list=${v.list}` : `https://www.youtube.com/watch?v=${v.v[n]}`;
+function stop() { clearInterval(timer); try { player?.destroy(); } catch {} player = null; }
+async function play(v, n = 0) {
+  const box = $('.box'); if (!box) return; stop();
+  const seen = mem.get('seen', []).filter(x => x !== v.id); mem.set('seen', [v.id, ...seen].slice(0, 40));
+  box.innerHTML = '<div></div>'; document.querySelectorAll('[data-part]').forEach(b => b.setAttribute('aria-pressed', b.dataset.part == n));
+  const at = mem.get('at_' + v.id, null);
+  const fail = () => { stop(); if (byId[v.id] !== v || route.id !== v.id) return; bad.add(v.id); mem.set('bad', [...bad]); box.innerHTML = `<div class="fail"><strong>${T.fail}</strong><button class="bt on" data-next>${T.next}</button><a class="bt" target="_blank" rel="noopener" href="${watchUrl(v, n)}">${T.yt}</a></div>`; };
+  const vars = { autoplay: 1, playsinline: 1, rel: 0, hl: lang, cc_lang_pref: lang, origin: location.origin };
+  if (v.list) Object.assign(vars, { listType: 'playlist', list: v.list, index: at?.n || 0 });
+  if (at && (v.list || at.n === n)) vars.start = Math.floor(at.s);
+  try { await api(); } catch { return fail(); }
+  if (route.id !== v.id || !box.isConnected) return;
+  player = new YT.Player(box.firstChild, { width: '100%', height: '100%', ...(v.list ? {} : { videoId: v.v[n] }), playerVars: vars, events: {
+    onStateChange: e => {
+      clearInterval(timer);
+      const i = v.list ? Math.max(0, player.getPlaylistIndex?.() ?? 0) : n;
+      if (e.data === 1) timer = setInterval(() => { const s = player.getCurrentTime(), d = player.getDuration(); if (d > 600) mem.set('at_' + v.id, s / d > .95 ? null : { n: i, s }); }, 5000);
+      if (e.data === 0) { if (v.list) { if (i >= (player.getPlaylist()?.length || 1) - 1) go('d/' + near(v)[0].id + '/'); } else if (n + 1 < v.v.length) play(v, n + 1); else go('d/' + near(v)[0].id + '/'); }
+    },
+    onError: fail,                                             // 100 지워짐, 101과 150 다른 사이트 재생 금지
+    onAutoplayBlocked: () => { player.mute(); player.playVideo(); }
+  } });
+}
+// 비슷한 영상: 같은 배우, 같은 종류, 비슷한 때
+const near = v => D.filter(x => x !== v && !bad.has(x.id)).map(x => [actors(x).filter(a => actors(v).includes(a)).length * 5 + x.z.filter(z => v.z.includes(z)).length * 2 + (x.kind === v.kind) * 2 - Math.abs((x.y || 2018) - (v.y || 2018)) / 5, x]).sort((a, b) => b[0] - a[0]).map(a => a[1]);
+
+// ---- 화면 ----
+const card = v => `<li><a href="${url('d/' + v.id + '/')}" data-go="d/${v.id}/"><span class="pic">${img(v)}</span><b>${esc(name(v))}</b><small>${[v.y || '', kind(v)].filter(Boolean).join(' · ')}</small></a></li>`;
+const grid = l => `<ul class="grid">${l.map(card).join('')}</ul>`;
+const icon = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><path d="M9.5 7.5v9l7-4.5z"/></svg>';
+const people = () => { const m = new Map(); for (const v of D) for (const a of actors(v)) m.set(a, [...(m.get(a) || []), v]); return m; };
+const pages = {
+  d(id) {
+    const v = byId[id]; if (!v) return pages.dramas();
+    const saved = mem.get('save', []).includes(id), poster = HP.preview ? `<img alt="" src="${art(v)}">` : `<img alt="" src="${thumb(v, 1)}">`;
+    const start = HP.preview ? `<a class="go" target="_blank" rel="noopener" href="${watchUrl(v)}">${icon}<span>${T.noplay}</span></a>` : `<button class="go" data-play aria-label="${T.play}">${icon}</button>`;
+    return `<article class="watch"><div class="box">${poster}${start}</div><div class="pad"><h1>${esc(name(v))}</h1><p class="hook">${esc(v.h[lang])}</p>
+<p class="meta">${[lang === 'ko' ? v.title : v.ko, v.y, len(v), kind(v), v.en ? T.sub : T.kr].filter((x, i, a) => x && x !== name(v)).map(esc).join(' · ')}</p>
+${actors(v).length ? `<p class="meta">${T.with} ${actors(v).map(a => `<a href="${url('stars/' + slug(a) + '/')}" data-go="stars/${slug(a)}/">${esc(a)}</a>`).join(', ')}</p>` : ''}
+<p class="meta">YouTube · ${esc(v.ch)}</p>
+<div class="act">${!HP.preview && v.v.length > 1 ? v.v.map((_, i) => `<button class="bt" data-part="${i}" aria-pressed="false">${T.part} ${i + 1}${lang === 'ko' ? '부' : ''}</button>`).join('') : ''}<button class="bt" data-save aria-pressed="${saved}">${saved ? T.saved : T.save}</button><button class="bt" data-share>${T.share}</button><a class="bt" target="_blank" rel="noopener" href="${watchUrl(v)}">${T.yt}</a></div>
+<h2>${T.more}</h2>${grid(near(v).slice(0, 12))}</div></article>`;
+  },
+  dramas: () => `<div class="pad"><h1>${T.drama}</h1><h2></h2>${grid([...D].sort((a, b) => name(a).localeCompare(name(b), lang)))}</div>`,
+  stars(id) {
+    const m = people();
+    if (id) { const a = [...m.keys()].find(n => slug(n) === id); if (a) return `<div class="pad"><h1>${esc(a)}</h1><h2></h2>${grid(m.get(a))}</div>`; }
+    return `<div class="pad"><h1>${T.stars}</h1><h2></h2><ul class="who">${[...m].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).map(([a, l]) => `<li><a href="${url('stars/' + slug(a) + '/')}" data-go="stars/${slug(a)}/">${esc(a)}<small>${l.length}</small></a></li>`).join('')}</ul></div>`;
+  },
+  search: () => `<div class="pad"><h1 hidden>${T.search}</h1><input id="q" type="search" placeholder="${T.find}" aria-label="${T.find}" autocomplete="off"><div id="found">${grid(D.slice(0, 12))}</div></div>`,
+  my() {
+    const of = k => mem.get(k, []).map(i => byId[i]).filter(Boolean), s = of('save'), r = of('seen');
+    return `<div class="pad"><h1>${T.my}</h1><h2></h2>${s.length ? grid(s) : `<p class="meta">${T.empty}</p>`}${r.length ? `<h2>${T.recent}</h2>${grid(r)}` : ''}<h2>${T.about}</h2><p class="meta">${T.abouttext}</p><p class="meta"><a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube Terms</a> &nbsp; <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy</a></p></div>`;
+  },
+  music: () => `<div class="pad"><h1>${T.music}</h1><p class="hook">${T.soon}</p></div>`,
+  games: () => `<div class="pad"><h1>${T.game}</h1><p class="hook">${T.soon}</p></div>`
+};
+let auto = false;
+function show() {
+  stop(); route = read(); if (!pages[route.page] && route.page !== 'home') route = { page: 'home' };
+  const home = route.page === 'home', view = $('#view');
+  $('#board').hidden = !home; view.hidden = home;
+  if (home) { view.innerHTML = ''; if (!board) start(); } else { view.innerHTML = pages[route.page](route.id); view.scrollTop = 0; }
+  document.title = route.page === 'd' && byId[route.id] ? `${name(byId[route.id])} | HitPick` : 'HitPick';
+  document.querySelectorAll('nav [data-go]').forEach(a => a.toggleAttribute('aria-current', a.dataset.go === route.page + '/'));
+  if (route.page === 'd' && auto && !HP.preview && byId[route.id]) play(byId[route.id]);
+  auto = true;                                                 // 주소로 바로 들어온 첫 화면만 재생 버튼을 보여준다
+}
+const shuffle = a => { a = [...a]; for (let i = a.length; i-- > 1;) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function start() {
+  const zone = z => shuffle(D.filter(v => v.z.includes(z) && !bad.has(v.id))), Z = {};
+  for (const [z, f] of [['short_drama', 'short'], ['full_drama', 'full'], ['fun', 'fun'], ['star', 'star'], ['hit', 'hit'], ['pick', 'pick'], ['hidden', 'hidden']]) Z[z] = zone(f);
+  board = makeBoard($('#board'), { feeds: Z, onOpen: v => go('d/' + v.id + '/'), onRoom: () => go('music/') });
+}
+function setup() {
+  T = HP.ui[lang]; document.documentElement.lang = lang;
+  for (const v of D = HP.data) Object.assign(v, { paint(el, b) { paint(el, b); } });
+  for (const v of D) { byId[v.id] = v; v.title ||= v.ko; }
+  for (const e of document.querySelectorAll('[data-t]')) e.textContent = T[e.dataset.t];
+  for (const e of document.querySelectorAll('[data-l]')) e.setAttribute('aria-label', T[e.dataset.l]);
+  for (const a of document.querySelectorAll('#app [data-go]')) a.href = url(a.dataset.go);
+}
+const toast = t => { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { e.hidden = true; }, 1800); };
+$('#lang').innerHTML = Object.entries(LANGS).map(([k, n]) => `<option value="${k}">${n}</option>`).join('');
+$('#lang').value = lang;
+$('#lang').onchange = e => {
+  mem.set('lang', e.target.value);
+  if (HP.preview) { lang = e.target.value; setup(); board?.stop(); board = null; $('#board').replaceChildren(); show(); }
+  else { const r = location.pathname.slice(prefix(lang).length); location.href = prefix(e.target.value) + r; }
+};
+$('#h').onclick = () => route.page === 'home' ? board?.spin() : go('');
+document.addEventListener('click', async e => {
+  const g = e.target.closest('[data-go]'), v = byId[route?.id];
+  if (g) { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); return go(g.dataset.go); }
+  if (e.target.closest('[data-play]')) return play(v);
+  if (e.target.closest('[data-next]')) return go('d/' + near(v)[0].id + '/');
+  const p = e.target.closest('[data-part]'); if (p) return play(v, +p.dataset.part);
+  const s = e.target.closest('[data-save]');
+  if (s) { const l = mem.get('save', []), on = !l.includes(v.id); mem.set('save', on ? [v.id, ...l] : l.filter(x => x !== v.id)); s.setAttribute('aria-pressed', on); s.textContent = on ? T.saved : T.save; }
+  if (e.target.closest('[data-share]')) {
+    const u = HP.preview ? watchUrl(v) : location.href;
+    try { if (navigator.share && !HP.preview) return await navigator.share({ title: name(v), text: v.h[lang], url: u }); await navigator.clipboard.writeText(u); toast(T.copied); } catch {}
+  }
+});
+document.addEventListener('input', e => {
+  if (e.target.id !== 'q') return;
+  const q = e.target.value.trim().toLowerCase(), l = D.filter(v => [v.title, v.ko, v.cast].join(' ').toLowerCase().includes(q));
+  $('#found').innerHTML = l.length ? grid(l) : `<p class="meta">${T.none}</p>`;
+});
+addEventListener(HP.preview ? 'hashchange' : 'popstate', show);
+setup(); show();
