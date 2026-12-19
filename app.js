@@ -250,7 +250,7 @@ async function play(v, n = 0) {
   const seen = mem.get('seen', []).filter(x => x !== v.id); mem.set('seen', [v.id, ...seen].slice(0, 40));
   box.innerHTML = '<div></div>'; document.querySelectorAll('[data-part]').forEach(b => b.setAttribute('aria-pressed', b.dataset.part == n));
   const at = mem.get('at_' + v.id, null);
-  const fail = () => { stop(); if (byId[v.id] !== v || route.id !== v.id) return; bad.add(v.id); mem.set('bad', [...bad]); box.innerHTML = `<div class="fail"><strong>${T.fail}</strong><button class="bt on" data-next>${T.next}</button><a class="bt" target="_blank" rel="noopener" href="${watchUrl(v, n)}">${T.yt}</a></div>`; };
+  const fail = e => { stop(); if (route.id !== v.id) return; if ([100, 101, 150].includes(e?.data)) { bad.add(v.id); mem.set('bad', [...bad]); } box.innerHTML = `<div class="fail"><strong>${T.fail}</strong><button class="bt on" data-next>${T.next}</button><a class="bt" target="_blank" rel="noopener" href="${watchUrl(v, n)}">${T.yt}</a></div>`; };
   const vars = { autoplay: 1, playsinline: 1, rel: 0, hl: lang, cc_lang_pref: lang, origin: location.origin };
   if (v.list) Object.assign(vars, { listType: 'playlist', list: v.list, index: at?.n || 0 });
   if (at && (v.list || at.n === n)) vars.start = Math.floor(at.s);
