@@ -131,14 +131,14 @@ function makeBoard(root, { feeds, names, pos = {}, onOpen, onRoom, onRest = () =
     if (!G[g].spin) for (const b of blocks) b.hi = f + b.rows;
   }
   // 크게 튀어나오기: 멈추면 맨 위 영상 하나가 커지고, 돌리면 제자리로 작아진다
-  let win = null, popAt = 0, begun = false;
+  let win = null, popAt = 0, begun = false, low = false;   // low: 아래로 내렸다. 아래 묶음의 첫 영상(PICK)이 가운데 아래에서 커진다
   const any = () => GROUPS[Math.random() * 3 | 0];
   function pop(g, quick) {
     if (!big || win || drag || GROUPS.some(x => G[x].raf || G[x].spin) || !o) return;
-    const b = G[g].blocks.reduce((a, c) => c.t < a.t ? c : a), v = b.got.get(G[g].p); if (!v) return;
-    const up = v.kind === 'short', q = b.slots?.[0] || [0, 0, b.w, b.step - b.gap], bw = q[2], cx = b.l + q[0] + bw / 2, cy = b.t + q[1] + q[3] / 2;
+    const b = G[g].blocks.reduce((a, c) => c.t < a.t ? c : a), at = !low ? 0 : b.slots ? b.slots.length + 1 >> 1 : b.rows >> 1, v = b.got.get(G[g].p + at); if (!v) return;
+    const up = v.kind === 'short', q = b.slots?.[at] || [0, at * b.step, b.w, b.step - b.gap], bw = q[2], cx = b.l + q[0] + bw / 2, cy = b.t + q[1] + q[3] / 2;
     const w = (o.wide ? Math.min(620, o.aw * 0.5) : o.aw * 0.82) * (up ? o.wide ? 0.42 : 0.74 : 1), h = w * (up ? 5 / 4 : 9 / 16) + 66;
-    const l = Math.max(o.X[0] + 2, Math.min(o.X[3] - w - 2, cx - w / 2)), t = o.Y[0] + 12, el = document.createElement('button');
+    const l = Math.max(o.X[0] + 2, Math.min(o.X[3] - w - 2, cx - w / 2)), t = low ? Math.min(o.Y[2] - 20, o.Y[3] - h - 12) : o.Y[0] + 12, el = document.createElement('button');
     el.className = 'cell win' + (up ? ' tallwin' : ''); el.item = v; el.setAttribute('aria-label', v.label || v.title);
     el.style.cssText = `left:${l}px;top:${t}px;width:${w}px;height:${h}px;transform-origin:${cx - l}px ${cy - t}px;--s:${bw / w}`;
     v.paint?.(el, { zone: 'hit', w, step: h - (up ? 66 : 0), gap: 0 });
@@ -163,13 +163,13 @@ function makeBoard(root, { feeds, names, pos = {}, onOpen, onRoom, onRest = () =
     };
     s.raf = requestAnimationFrame(step);
   }
-  const move = (g, n) => !G[g].spin && (drop(), 1) && go(g, Math.round(G[g].p) + n, Math.min(1400, 400 + 85 * Math.abs(n)));
+  const move = (g, n) => !G[g].spin && (drop(), low = n < 0, 1) && go(g, Math.round(G[g].p) + n, Math.min(1400, 400 + 85 * Math.abs(n)));
 
   // H 버튼: 전부 새 영상으로. 멈춘 뒤 아래로 내리면 돌리기 전 영상이 나온다
   function spin() {
     if (drag || GROUPS.some(g => G[g].spin)) return;
     if (drop()) return void setTimeout(spin, 200);
-    all = true;
+    all = true; low = false;
     for (const g of GROUPS) { const s = G[g]; cancelAnimationFrame(s.raf); s.raf = 0; s.p = Math.round(s.p); draw(g); }
     for (const g of GROUPS) {
       const s = G[g], rows = Math.max(...s.blocks.map(b => b.rows)), extra = EXTRA[g] * (rows > 1 ? 1 : 0.5) | 0;
@@ -226,7 +226,7 @@ function makeBoard(root, { feeds, names, pos = {}, onOpen, onRoom, onRest = () =
     const dy = d.y0 - e.clientY, [t1, y1] = d.log[0], v = e.type === 'pointerup' ? (y1 - e.clientY) / Math.max(16, e.timeStamp - t1) : 0;  // px/ms
     let n = Math.round(dy / d.step + v * 1000 * 0.35 / d.step);
     if (e.type === 'pointerup' && Math.abs(dy) >= SWIPE && Math.sign(n) !== Math.sign(dy)) n = Math.sign(dy);
-    n = Math.max(-MAX, Math.min(MAX, n));
+    n = Math.max(-MAX, Math.min(MAX, n)); if (n) low = n < 0;
     go(d.g, Math.round(d.p0) + n, Math.min(1400, 400 + 85 * Math.abs(n)));
   };
   root.addEventListener('pointerup', up); root.addEventListener('pointercancel', up);
@@ -343,7 +343,7 @@ function stop() { clearInterval(timer); feed?.ro.disconnect(); feed = null; try 
 async function play(v, n = 0) {
   const box = $('.box'); if (!box) return; stop();
   const seen = mem.get('seen', []).filter(x => x !== v.id); mem.set('seen', [v.id, ...seen].slice(0, 40));
-  box.classList.remove('big'); box.innerHTML = '<div></div>' + bar(); document.querySelectorAll('[data-part]').forEach(b => b.setAttribute('aria-pressed', b.dataset.part == n));
+  box.classList.remove('big'); box.innerHTML = '<div></div>' + bar(); document.querySelectorAll('[data-part]').forEach(b => b.setAttribute('aria-pressed', b.dataset.part == n)); const pl = $('.parts'), pb = pl?.children[n]; if (pb) pl.scrollLeft = pb.offsetLeft - pl.clientWidth / 3;
   const at = mem.get('at_' + v.id, null);
   const fail = e => { stop(); box.classList.remove('big'); if (route.id !== v.id) return; if ([100, 101, 150].includes(e?.data)) { bad.add(v.id); mem.set('bad', [...bad]); if (first) tell(v, e.data); } box.innerHTML = `<div class="fail"><strong>${T.fail}</strong><button class="bt on" data-next>${T.next}</button><a class="bt" target="_blank" rel="noopener" href="${watchUrl(v, n)}">${T.yt}</a></div>`; };
   const first = !n && !at?.n;                                  // 대표 영상만 기록한다
@@ -444,7 +444,10 @@ const grid = l => `<ul class="grid${l.length && l.every(v => v.kind === 'short')
 const find = (k, l) => `<input id="q" data-k="${k}" type="search" placeholder="${k === 'drama' ? T.find : T.find2}" aria-label="${T.search}" autocomplete="off">${k === 'drama' ? `<div class="row"><a class="bt neon" href="${url('stars/')}" data-go="stars/">${T.stars}</a>${stars().slice(0, 12).map(a => `<a class="bt" href="${url('stars/' + slug(a) + '/')}" data-go="stars/${slug(a)}/">${esc(a)}</a>`).join('')}</div>` : ''}<div id="found">${l.length ? grid(l) : `<p class="hook">${T.soon}</p>`}</div>`;
 const icon = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><path d="M9.5 7.5v9l7-4.5z"/></svg>';
 const people = () => { const m = new Map(); for (const v of D) for (const a of actors(v)) m.set(a, [...(m.get(a) || []), v]); return m; };
-const stars = () => [...people()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).map(a => a[0]);
+// 해외에서 많이 알려진 배우부터. 앞쪽은 2026년과 2025년 해외한류실태조사, 나머지는 해외 흥행작을 보고 정했다
+const FAME = 'Lee Min-ho,Song Hye-kyo,IU,Hyun Bin,Gong Yoo,Bae Yong-joon,Song Joong-ki,Park Seo-jun,Ji Chang-wook,Lee Jong-suk,Namkoong Min,Park Bo-gum,Kim Soo-hyun,Won Bin,Lee Dong-wook,Lee Byung-hun,Park Shin-hye,Kim Ji-won,Lee Young-ae,Im Yoon-ah,Lee Jun-ho,Kim Seon-ho,Kim Woo-bin,Park Min-young,So Ji-sub,Do Kyung-soo,Yim Si-wan,Bae Doona,Choi Ji-woo,Ha Ji-won,Gong Hyo-jin,Shin Hye-sun,Kim You-jung,Kim So-hyun,Yeo Jin-goo,Park Hyung-sik,Ok Taec-yeon,Lee Seung-gi,Yoo Seung-ho,Jang Hyuk,Joo Won,Han Hyo-joo,Jang Na-ra,Park Eun-bin,Seo Kang-joon,Yoo Ah-in,Kim Tae-hee,Moon Chae-won'.split(',');
+const rank = n => { const i = FAME.indexOf(n); return i < 0 ? 999 : i; }, famed = m => [...m].sort((a, b) => rank(a[0]) - rank(b[0]) || b[1].length - a[1].length || a[0].localeCompare(b[0]));
+const stars = () => famed(people()).map(a => a[0]);
 const subBtn = () => HP.api ? `<button class="bt ${mem.get('sub', 0) ? '' : 'neon'}" data-sub>${mem.get('sub', 0) ? T.subscribed : T.subscribe}</button>` : '';
 const pages = {
   d(id) {
@@ -456,7 +459,7 @@ const pages = {
 <p class="meta">${[lang === 'ko' ? v.title : v.ko, v.y, len(v), kind(v), [T.kr, T.sub, T.sub2, T.dub][v.en]].filter((x, i, a) => x && x !== name(v)).map(esc).join(' · ')}</p>
 ${actors(v).length ? `<p class="meta">${T.with} ${actors(v).map(a => `<a href="${url('stars/' + slug(a) + '/')}" data-go="stars/${slug(a)}/">${esc(a)}</a>`).join(', ')}</p>` : ''}
 <p class="meta">YouTube · ${esc(v.ch)}</p>
-<div class="act">${grow()}${subBtn()}${!HP.preview && v.v.length > 1 ? v.v.map((_, i) => `<button class="bt" data-part="${i}" aria-pressed="false">${T.part} ${i + 1}${lang === 'ko' ? '부' : ''}</button>`).join('') : ''}<button class="bt" data-save aria-pressed="${saved}">${saved ? T.saved : T.save}</button><button class="bt" data-share>${T.share}</button><a class="bt" target="_blank" rel="noopener" href="${watchUrl(v)}">${T.yt}</a></div>
+<div class="act">${grow()}${subBtn()}${!HP.preview && v.v.length > 1 && v.v.length < 8 ? v.v.map((_, i) => `<button class="bt" data-part="${i}" aria-pressed="false">${T.part} ${i + 1}${lang === 'ko' ? '부' : ''}</button>`).join('') : ''}<button class="bt" data-save aria-pressed="${saved}">${saved ? T.saved : T.save}</button><button class="bt" data-share>${T.share}</button><a class="bt" target="_blank" rel="noopener" href="${watchUrl(v)}">${T.yt}</a></div>${!HP.preview && v.v.length > 7 ? `<div class="row parts">${v.v.map((_, i) => `<button class="bt" data-part="${i}" aria-pressed="false">${T.part} ${i + 1}${lang === 'ko' ? '부' : ''}</button>`).join('')}</div>` : ''}
 <h2>${T.more}</h2>${grid(near(v).slice(0, 12))}</div></article>`;
   },
   dramas: () => `<div class="pad"><h1 hidden>${T.drama}</h1>${find('drama', list('drama').sort((a, b) => name(a).localeCompare(name(b), lang)))}</div>`,
@@ -465,7 +468,7 @@ ${actors(v).length ? `<p class="meta">${T.with} ${actors(v).map(a => `<a href="$
   stars(id) {
     const m = people();
     if (id) { const a = [...m.keys()].find(n => slug(n) === id); if (a) return `<div class="pad"><h1>${esc(a)}</h1><h2></h2>${grid(m.get(a))}</div>`; }
-    return `<div class="pad"><h1>${T.stars}</h1><h2></h2><ul class="who">${[...m].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).map(([a, l]) => `<li><a href="${url('stars/' + slug(a) + '/')}" data-go="stars/${slug(a)}/">${esc(a)}<small>${l.length}</small></a></li>`).join('')}</ul></div>`;
+    return `<div class="pad"><h1>${T.stars}</h1><h2></h2><ul class="who">${famed(m).map(([a, l]) => `<li><a href="${url('stars/' + slug(a) + '/')}" data-go="stars/${slug(a)}/">${esc(a)}<small>${l.length}</small></a></li>`).join('')}</ul></div>`;
   },
   search: () => pages.dramas(),
   my() {
