@@ -260,13 +260,20 @@ function paint(el, b) {
 const script = src => script[src] ??= new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.append(s); });
 async function api() { if (window.YT?.Player) return; const r = new Promise(ok => { window.onYouTubeIframeAPIReady = ok; }); await script('https://www.youtube.com/iframe_api'); if (!window.YT?.Player) await r; }
 const watchUrl = (v, n = 0) => v.list ? `https://www.youtube.com/playlist?list=${v.list}` : `https://www.youtube.com/watch?v=${v.v[n]}`;
+// 가로 영상은 폰에서 처음부터 옆으로 눕혀 화면을 꽉 채운다. 버튼은 영상 밖 빈 줄에 둔다(재생기를 가리지 않는다)
+const phone = () => matchMedia('(pointer:coarse) and (max-width:1000px)').matches;
+let wideOn = true;
+const small = '<svg class="i" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>', large = '<svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+const bar = more => `<div class="bar"><button data-size aria-label="${T.smaller}">${small}<span>${T.smaller}</span></button>${more ? `<button data-after aria-label="${T.next}"><svg class="i" viewBox="0 0 24 24"><path d="M6 5l8 7-8 7zM18 5v14"/></svg><span>${T.after}</span></button>` : ''}</div>`;
+const size = () => { const e = $('.fp') || $('.box'), v = byId[route?.id]; e?.classList.toggle('big', !!player && wideOn && phone() && v?.kind !== 'short'); };
+const grow = () => phone() ? `<button class="bt" data-size>${T.bigger}</button>` : '';
 function stop() { clearInterval(timer); feed?.ro.disconnect(); feed = null; try { player?.destroy(); } catch {} player = null; }
 async function play(v, n = 0) {
   const box = $('.box'); if (!box) return; stop();
   const seen = mem.get('seen', []).filter(x => x !== v.id); mem.set('seen', [v.id, ...seen].slice(0, 40));
-  box.innerHTML = '<div></div>'; document.querySelectorAll('[data-part]').forEach(b => b.setAttribute('aria-pressed', b.dataset.part == n));
+  box.classList.remove('big'); box.innerHTML = '<div></div>' + bar(); document.querySelectorAll('[data-part]').forEach(b => b.setAttribute('aria-pressed', b.dataset.part == n));
   const at = mem.get('at_' + v.id, null);
-  const fail = e => { stop(); if (route.id !== v.id) return; if ([100, 101, 150].includes(e?.data)) { bad.add(v.id); mem.set('bad', [...bad]); if (first) tell(v, e.data); } box.innerHTML = `<div class="fail"><strong>${T.fail}</strong><button class="bt on" data-next>${T.next}</button><a class="bt" target="_blank" rel="noopener" href="${watchUrl(v, n)}">${T.yt}</a></div>`; };
+  const fail = e => { stop(); box.classList.remove('big'); if (route.id !== v.id) return; if ([100, 101, 150].includes(e?.data)) { bad.add(v.id); mem.set('bad', [...bad]); if (first) tell(v, e.data); } box.innerHTML = `<div class="fail"><strong>${T.fail}</strong><button class="bt on" data-next>${T.next}</button><a class="bt" target="_blank" rel="noopener" href="${watchUrl(v, n)}">${T.yt}</a></div>`; };
   const first = !n && !at?.n;                                  // 대표 영상만 기록한다
   const vars = { autoplay: 1, playsinline: 1, rel: 0, hl: lang, cc_lang_pref: lang, origin: location.origin };
   if (v.list) Object.assign(vars, { listType: 'playlist', list: v.list, ...(v.v.length && !at?.n ? {} : { index: at?.n || 0 }) });
@@ -280,6 +287,7 @@ async function play(v, n = 0) {
       if (e.data === 1) timer = setInterval(() => { const s = player.getCurrentTime(), d = player.getDuration(); if (first && s > 3) tell(v, 0); if (d > 600) mem.set('at_' + v.id, s / d > .95 ? null : { n: i, s }); }, 5000);
       if (e.data === 0) { if (v.list) { if (i >= (player.getPlaylist()?.length || 1) - 1) go('d/' + near(v)[0].id + '/'); } else if (n + 1 < v.v.length) play(v, n + 1); else go('d/' + near(v)[0].id + '/'); }
     },
+    onReady: size,
     onError: fail,                                             // 100 지워짐, 101과 150 다른 사이트 재생 금지
     onAutoplayBlocked: () => { player.mute(); player.playVideo(); }
   } });
@@ -297,7 +305,7 @@ const shuffle = a => { a = [...a]; for (let i = a.length; i-- > 1;) { const j = 
 const slide = v => { const saved = mem.get('save', []).includes(v.id);
   return `<section class="sl ${v.kind === 'short' ? 'up' : 'wide'}"><div class="st"><div class="fb"><img alt="" loading="lazy" src="${thumb(v)}" onload="${tall}" onerror="this.onload=this.onerror=null;this.src='${thumb(v, 1)}'"><button class="go" data-play aria-label="${T.play}">${icon}</button></div></div>
 <div class="in"><div><h1>${esc(name(v))}</h1>${v.h[lang] ? `<p class="say">${esc(v.h[lang])}</p>` : ''}<p class="meta">${[clip(v) ? '' : v.y, len(v), esc(v.ch)].filter(Boolean).join(' · ')}</p></div>${subBtn()}</div>
-<div class="side"><button data-save aria-pressed="${saved}"><svg class="i" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4.500L6 21z"/></svg><span>${saved ? T.saved : T.save}</span></button><button data-share><svg class="i" viewBox="0 0 24 24"><path d="M4 12v7h16v-7M12 15V3M8 7l4-4 4 4"/></svg><span>${T.share}</span></button><a target="_blank" rel="noopener" href="${watchUrl(v)}"><svg class="i" viewBox="0 0 24 24"><rect x="2.500" y="5" width="19" height="14" rx="4"/><path d="M10 9v6l5-3z"/></svg><span>YouTube</span></a></div></section>`; };
+<div class="side"><button data-save aria-pressed="${saved}"><svg class="i" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4.500L6 21z"/></svg><span>${saved ? T.saved : T.save}</span></button><button data-share><svg class="i" viewBox="0 0 24 24"><path d="M4 12v7h16v-7M12 15V3M8 7l4-4 4 4"/></svg><span>${T.share}</span></button><a target="_blank" rel="noopener" href="${watchUrl(v)}"><svg class="i" viewBox="0 0 24 24"><rect x="2.500" y="5" width="19" height="14" rx="4"/><path d="M10 9v6l5-3z"/></svg><span>YouTube</span></a>${v.kind === 'short' || !phone() ? '' : `<button data-size>${large}<span>${T.bigger}</span></button>`}</div></section>`; };
 function makeFeed(v, begin) {
   const el = $('#feed'), pool = () => list(clip(v) ? v.kind : 'drama').filter(x => flows(x) && !bad.has(x.id)), items = [];
   const add = l => { items.push(...l); el.insertAdjacentHTML('beforeend', l.map(slide).join('')); };
@@ -309,12 +317,12 @@ function makeFeed(v, begin) {
     const x = items[me.at], s = mem.get('at_' + x.id, null), o = { videoId: x.v[0], startSeconds: Math.floor(s?.s || 0) };
     clearInterval(timer); mem.set('seen', [x.id, ...mem.get('seen', []).filter(i => i !== x.id)].slice(0, 40)); place(); holder.hidden = false;
     if (p) return ready && p.loadVideoById(o);
-    holder.innerHTML = '<div></div>'; p = {};
+    holder.innerHTML = '<div></div>' + (v.kind === 'short' ? '' : bar(1)); p = {};
     try { await api(); } catch { p = null; holder.hidden = true; return toast(T.neterr); }
     if (feed !== me) return;
     const y = items[me.at];
     player = p = new YT.Player(holder.firstChild, { width: '100%', height: '100%', videoId: y.v[0], playerVars: { autoplay: 1, playsinline: 1, rel: 0, hl: lang, cc_lang_pref: lang, origin: location.origin, start: Math.floor(mem.get('at_' + y.id, null)?.s || 0) }, events: {
-      onReady: () => { ready = true; if (items[me.at] !== y) load(); },
+      onReady: () => { ready = true; size(); if (items[me.at] !== y) load(); },
       onStateChange: e => { clearInterval(timer); const c = items[me.at];
         if (e.data === 1) timer = setInterval(() => { const s = player.getCurrentTime(), d = player.getDuration(); if (s > 3) tell(c, 0); if (d > 600) mem.set('at_' + c.id, s / d > .95 ? null : { n: 0, s }); }, 4000);
         if (e.data === 0) next(); },
@@ -353,7 +361,7 @@ const pages = {
 <p class="meta">${[lang === 'ko' ? v.title : v.ko, v.y, len(v), kind(v), [T.kr, T.sub, T.sub2, T.dub][v.en]].filter((x, i, a) => x && x !== name(v)).map(esc).join(' · ')}</p>
 ${actors(v).length ? `<p class="meta">${T.with} ${actors(v).map(a => `<a href="${url('stars/' + slug(a) + '/')}" data-go="stars/${slug(a)}/">${esc(a)}</a>`).join(', ')}</p>` : ''}
 <p class="meta">YouTube · ${esc(v.ch)}</p>
-<div class="act">${subBtn()}${!HP.preview && v.v.length > 1 ? v.v.map((_, i) => `<button class="bt" data-part="${i}" aria-pressed="false">${T.part} ${i + 1}${lang === 'ko' ? '부' : ''}</button>`).join('') : ''}<button class="bt" data-save aria-pressed="${saved}">${saved ? T.saved : T.save}</button><button class="bt" data-share>${T.share}</button><a class="bt" target="_blank" rel="noopener" href="${watchUrl(v)}">${T.yt}</a></div>
+<div class="act">${grow()}${subBtn()}${!HP.preview && v.v.length > 1 ? v.v.map((_, i) => `<button class="bt" data-part="${i}" aria-pressed="false">${T.part} ${i + 1}${lang === 'ko' ? '부' : ''}</button>`).join('') : ''}<button class="bt" data-save aria-pressed="${saved}">${saved ? T.saved : T.save}</button><button class="bt" data-share>${T.share}</button><a class="bt" target="_blank" rel="noopener" href="${watchUrl(v)}">${T.yt}</a></div>
 <h2>${T.more}</h2>${grid(near(v).slice(0, 12))}</div></article>`;
   },
   dramas: () => `<div class="pad"><h1 hidden>${T.drama}</h1>${find('drama', list('drama').sort((a, b) => name(a).localeCompare(name(b), lang)))}</div>`,
@@ -445,6 +453,8 @@ document.addEventListener('click', async e => {
   const sb = e.target.closest('[data-sub]');
   if (sb) { if (mem.get('sub', 0)) return panel(); sb.disabled = true; try { await post('/sub'); mem.set('sub', {}); mark(); panel(1); } catch { sb.disabled = false; toast(T.neterr); } return; }
   if (e.target.closest('[data-play]')) return feed ? feed.play() : play(v);
+  if (e.target.closest('[data-after]')) return feed?.next();
+  if (e.target.closest('[data-size]')) { if (!player) { wideOn = true; return feed ? feed.play() : play(v); } wideOn = !$('.big'); return size(); }
   if (e.target.closest('[data-next]')) return go('d/' + near(v)[0].id + '/');
   const p = e.target.closest('[data-part]'); if (p) return play(v, +p.dataset.part);
   const s = e.target.closest('[data-save]');
