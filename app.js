@@ -260,7 +260,7 @@ function paint(el, b) {
 const script = src => script[src] ??= new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.append(s); });
 async function api() { if (window.YT?.Player) return; const r = new Promise(ok => { window.onYouTubeIframeAPIReady = ok; }); await script('https://www.youtube.com/iframe_api'); if (!window.YT?.Player) await r; }
 const watchUrl = (v, n = 0) => v.list ? `https://www.youtube.com/playlist?list=${v.list}` : `https://www.youtube.com/watch?v=${v.v[n]}`;
-function stop() { clearInterval(timer); try { player?.destroy(); } catch {} player = null; }
+function stop() { clearInterval(timer); feed?.ro.disconnect(); feed = null; try { player?.destroy(); } catch {} player = null; }
 async function play(v, n = 0) {
   const box = $('.box'); if (!box) return; stop();
   const seen = mem.get('seen', []).filter(x => x !== v.id); mem.set('seen', [v.id, ...seen].slice(0, 40));
@@ -288,6 +288,52 @@ async function play(v, n = 0) {
 const near = v => { if (clip(v)) { const l = list(v.kind), i = l.indexOf(v), r = [...l.slice(i + 1), ...l.slice(0, i)].filter(x => !bad.has(x.id)); return r.length ? r : list('drama'); } return like(v); };
 const like = v => list('drama').filter(x => x !== v && !bad.has(x.id)).map(x => [actors(x).filter(a => actors(v).includes(a)).length * 5 + x.z.filter(z => v.z.includes(z)).length * 2 + (x.kind === v.kind) * 2 - Math.abs((x.y || 2018) - (v.y || 2018)) / 5, x]).sort((a, b) => b[0] - a[0]).map(a => a[1]);
 
+// ---- 위로 올려 넘겨 보기 (쇼츠, 동영상, 단편 드라마) ----
+// 재생기는 하나만 두고 멈춘 칸으로 옮긴다. 재생기 위에는 아무것도 덮지 않는다(유튜브 규칙)
+const brief = v => !clip(v) && !v.list && v.v.length === 1 && v.z.includes('short');
+const flows = v => !!v && !HP.preview && (clip(v) || brief(v));
+let feed = null;
+const shuffle = a => { a = [...a]; for (let i = a.length; i-- > 1;) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const slide = v => { const saved = mem.get('save', []).includes(v.id);
+  return `<section class="sl ${v.kind === 'short' ? 'up' : 'wide'}"><div class="st"><div class="fb"><img alt="" loading="lazy" src="${thumb(v)}" onload="${tall}" onerror="this.onload=this.onerror=null;this.src='${thumb(v, 1)}'"><button class="go" data-play aria-label="${T.play}">${icon}</button></div></div>
+<div class="in"><div><h1>${esc(name(v))}</h1>${v.h[lang] ? `<p class="say">${esc(v.h[lang])}</p>` : ''}<p class="meta">${[clip(v) ? '' : v.y, len(v), esc(v.ch)].filter(Boolean).join(' · ')}</p></div>${subBtn()}</div>
+<div class="side"><button data-save aria-pressed="${saved}"><svg class="i" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4.500L6 21z"/></svg><span>${saved ? T.saved : T.save}</span></button><button data-share><svg class="i" viewBox="0 0 24 24"><path d="M4 12v7h16v-7M12 15V3M8 7l4-4 4 4"/></svg><span>${T.share}</span></button><a target="_blank" rel="noopener" href="${watchUrl(v)}"><svg class="i" viewBox="0 0 24 24"><rect x="2.500" y="5" width="19" height="14" rx="4"/><path d="M10 9v6l5-3z"/></svg><span>YouTube</span></a></div></section>`; };
+function makeFeed(v, begin) {
+  const el = $('#feed'), pool = () => list(clip(v) ? v.kind : 'drama').filter(x => flows(x) && !bad.has(x.id)), items = [];
+  const add = l => { items.push(...l); el.insertAdjacentHTML('beforeend', l.map(slide).join('')); };
+  const me = { el, at: -1 }, holder = document.createElement('div'); holder.className = 'fp'; holder.hidden = true; el.append(holder);
+  let t = 0, p = null, ready = false;
+  const place = () => { const b = el.querySelectorAll('.sl')[me.at]?.querySelector('.fb'); if (!b) return; const r = b.getBoundingClientRect(), o = el.getBoundingClientRect(); holder.style.cssText = `left:${r.left - o.left}px;top:${r.top - o.top + el.scrollTop}px;width:${r.width}px;height:${r.height}px`; };
+  const next = () => el.children[me.at + 2]?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+  const load = async () => {
+    const x = items[me.at], s = mem.get('at_' + x.id, null), o = { videoId: x.v[0], startSeconds: Math.floor(s?.s || 0) };
+    clearInterval(timer); mem.set('seen', [x.id, ...mem.get('seen', []).filter(i => i !== x.id)].slice(0, 40)); place(); holder.hidden = false;
+    if (p) return ready && p.loadVideoById(o);
+    holder.innerHTML = '<div></div>'; p = {};
+    try { await api(); } catch { p = null; holder.hidden = true; return toast(T.neterr); }
+    if (feed !== me) return;
+    const y = items[me.at];
+    player = p = new YT.Player(holder.firstChild, { width: '100%', height: '100%', videoId: y.v[0], playerVars: { autoplay: 1, playsinline: 1, rel: 0, hl: lang, cc_lang_pref: lang, origin: location.origin, start: Math.floor(mem.get('at_' + y.id, null)?.s || 0) }, events: {
+      onReady: () => { ready = true; if (items[me.at] !== y) load(); },
+      onStateChange: e => { clearInterval(timer); const c = items[me.at];
+        if (e.data === 1) timer = setInterval(() => { const s = player.getCurrentTime(), d = player.getDuration(); if (s > 3) tell(c, 0); if (d > 600) mem.set('at_' + c.id, s / d > .95 ? null : { n: 0, s }); }, 4000);
+        if (e.data === 0) next(); },
+      onError: e => { const c = items[me.at]; if ([100, 101, 150].includes(e.data)) { bad.add(c.id); mem.set('bad', [...bad]); tell(c, e.data); } next(); },
+      onAutoplayBlocked: () => { player.mute(); player.playVideo(); }
+    } });
+  };
+  const settle = () => {
+    const i = Math.round(el.scrollTop / el.clientHeight); if (feed !== me || i === me.at || !items[i]) return;
+    me.at = i; const x = items[i]; route.id = x.id; document.title = `${name(x)} | HitPick`; history.replaceState({}, '', url('d/' + x.id + '/'));
+    if (i >= items.length - 3) add(shuffle(pool().filter(y => y !== items.at(-1))));
+    if (begin) load();
+  };
+  el.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(settle, 110); }, { passive: true });
+  me.play = () => { begin = true; load(); }; me.next = next;
+  me.ro = new ResizeObserver(() => { if (me.at < 0) return; el.scrollTop = me.at * el.clientHeight; place(); }); me.ro.observe(el);
+  feed = me; add([v, ...shuffle(pool().filter(x => x !== v))]); settle(); el.focus({ preventScroll: true });
+}
+
 // ---- 화면 ----
 const GAMES = [['iron-tide', 'IRON TIDE'], ['sky-drop-bombs', 'SKY DROP BOMBS']];   // 형님이 만든 게임. GamePix에서 열린다
 const card = v => `<li><a href="${url('d/' + v.id + '/')}" data-go="d/${v.id}/"><span class="pic">${img(v)}</span><b>${esc(name(v))}</b><small>${[v.y || '', kind(v)].filter(Boolean).join(' · ')}</small></a></li>`;
@@ -300,6 +346,7 @@ const subBtn = () => HP.api ? `<button class="bt ${mem.get('sub', 0) ? '' : 'neo
 const pages = {
   d(id) {
     const v = byId[id]; if (!v) return pages.dramas();
+    if (flows(v)) return '<div id="feed" tabindex="0"></div>';
     const saved = mem.get('save', []).includes(id), poster = HP.preview ? `<img alt="" src="${art(v)}">` : `<img alt="" src="${thumb(v, 1)}">`;
     const start = HP.preview ? `<a class="go" target="_blank" rel="noopener" href="${watchUrl(v)}">${icon}<span>${T.noplay}</span></a>` : `<button class="go" data-play aria-label="${T.play}">${icon}</button>`;
     return `<article class="watch"><div class="box${v.kind === 'short' ? ' tall' : ''}">${poster}${start}</div><div class="pad"><h1>${esc(name(v))}</h1>${v.h[lang] ? `<p class="hook">${esc(v.h[lang])}</p>` : ''}
@@ -335,10 +382,11 @@ function show() {
   if (home) { view.innerHTML = ''; if (!board) start(); } else { view.innerHTML = pages[route.page](route.id); view.scrollTop = 0; }
   document.title = route.page === 'd' && byId[route.id] ? `${name(byId[route.id])} | HitPick` : 'HitPick';
   document.querySelectorAll('nav [data-go]').forEach(a => a.toggleAttribute('aria-current', a.dataset.go === ({ stars: 'dramas', search: 'dramas', d: { video: 'videos', short: 'shorts' }[byId[route.id]?.kind] || 'dramas' }[route.page] || route.page) + '/'));
-  if (route.page === 'd' && auto && !HP.preview && byId[route.id]) play(byId[route.id]);
+  const flow = route.page === 'd' && flows(byId[route.id]); $('#app').classList.toggle('flow', flow);
+  if (flow) makeFeed(byId[route.id], auto);
+  else if (route.page === 'd' && auto && !HP.preview && byId[route.id]) play(byId[route.id]);
   auto = true;                                                 // 주소로 바로 들어온 첫 화면만 재생 버튼을 보여준다
 }
-const shuffle = a => { a = [...a]; for (let i = a.length; i-- > 1;) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 function start() {
   const ok = D.filter(v => !bad.has(v.id)), V = ok.filter(v => v.kind === 'video'), S = ok.filter(v => v.kind === 'short'), M = ok.filter(v => !clip(v));
   const z = n => shuffle(M.filter(v => v.z.includes(n))), or = (a, b) => a.length ? shuffle(a) : shuffle(b);
@@ -396,11 +444,11 @@ document.addEventListener('click', async e => {
   if (g) { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); return go(g.dataset.go); }
   const sb = e.target.closest('[data-sub]');
   if (sb) { if (mem.get('sub', 0)) return panel(); sb.disabled = true; try { await post('/sub'); mem.set('sub', {}); mark(); panel(1); } catch { sb.disabled = false; toast(T.neterr); } return; }
-  if (e.target.closest('[data-play]')) return play(v);
+  if (e.target.closest('[data-play]')) return feed ? feed.play() : play(v);
   if (e.target.closest('[data-next]')) return go('d/' + near(v)[0].id + '/');
   const p = e.target.closest('[data-part]'); if (p) return play(v, +p.dataset.part);
   const s = e.target.closest('[data-save]');
-  if (s) { const l = mem.get('save', []), on = !l.includes(v.id); mem.set('save', on ? [v.id, ...l] : l.filter(x => x !== v.id)); s.setAttribute('aria-pressed', on); s.textContent = on ? T.saved : T.save; }
+  if (s) { const l = mem.get('save', []), on = !l.includes(v.id); mem.set('save', on ? [v.id, ...l] : l.filter(x => x !== v.id)); s.setAttribute('aria-pressed', on); (s.querySelector('span') || s).textContent = on ? T.saved : T.save; }
   if (e.target.closest('[data-share]')) {
     const u = HP.preview ? watchUrl(v) : location.href;   // 보내기
     try { if (navigator.share && !HP.preview) return await navigator.share({ title: name(v), text: v.h[lang], url: u }); await navigator.clipboard.writeText(u); toast(T.copied); } catch {}
