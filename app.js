@@ -267,7 +267,21 @@ const bad = new Set(mem.get('bad', []));                       // 이 기기에�
 // ---- 서버 (주소가 없으면 구독과 기록은 꺼진다) ----
 const post = async (p, b) => { let dev = mem.get('dev', null); if (!dev) mem.set('dev', dev = crypto.randomUUID()); const r = await fetch(HP.api + p, { method: 'POST', body: JSON.stringify({ dev, lang, ...b }), keepalive: true }); if (!r.ok) throw r.status; };
 const key = v => v.id + '~' + v.t, told = new Set();
-const tell = (v, code) => { const k = key(v) + code; if (!HP.api || told.has(k)) return; told.add(k); post('/seen', { v: key(v), code }).catch(() => {}); };
+const tell = (v, code) => { const k = key(v) + code; if (!HP.api || told.has(k)) return; told.add(k); post('/seen', { v: key(v), code, me: mine }).catch(() => {}); };
+// 손님 수: 누가 왔는지는 남기지 않고 하루, 나라, 들어온 곳의 합계만 센다. 주인 폰(#me)과 자동 프로그램은 뺀다
+if (!HP.preview && /^#(me|you)$/.test(location.hash)) { mem.set('me', location.hash === '#me'); addEventListener('load', () => toast(mem.get('me', false) ? '이제 이 폰은 세지 않습니다' : '이제 이 폰도 셉니다')); history.replaceState({}, '', location.pathname); }
+const mine = mem.get('me', false) || !!navigator.webdriver;
+const hit = b => { if (HP.api && !HP.preview && !mine) fetch(HP.api + '/hit', { method: 'POST', body: JSON.stringify({ lang, ...b }), keepalive: true }).catch(() => {}); };
+const played = v => { if (!told.has(v)) { told.add(v); hit({ v }); } };
+function visit() {
+  const day = new Date(Date.now() + 324e5).toISOString().slice(0, 10), last = mem.get('day', ''); let tab = ''; try { tab = sessionStorage.getItem('hp_day'); sessionStorage.setItem('hp_day', day); } catch {}
+  if (tab === day) return;
+  const q = new URLSearchParams(location.search), r = q.get('r') || q.get('utm_source'), ua = navigator.userAgent; let ref = ''; try { ref = new URL(document.referrer).host; } catch {}
+  if (ref === location.host) { if (last === day) return; ref = ''; }
+  const app = /Instagram/.test(ua) ? 'instagram.com' : /FBA[NV]/.test(ua) ? 'facebook.com' : /KAKAOTALK/.test(ua) ? 'kakao' : /\bLine\//.test(ua) ? 'line.me' : /TikTok|musical_ly|Bytedance/i.test(ua) ? 'tiktok.com' : /Telegram/.test(ua) ? 't.me' : /WhatsApp/.test(ua) ? 'whatsapp.com' : '';
+  hit({ src: (r ? 'r:' + r : ref || app || (matchMedia('(display-mode:standalone)').matches ? 'app' : 'direct')).toLowerCase().slice(0, 60), u: +(last !== day), f: +!last }); mem.set('day', day);
+}
+visit();
 const hide = mem.get('hide', { at: 0, l: [] }), hid = new Set(hide.l);   // 이 나라에서 막힌 영상. 다음에 열 때 반영한다
 if (HP.api && Date.now() - hide.at > 36e5) fetch(HP.api + '/hide').then(r => r.ok && r.json()).then(l => l && mem.set('hide', { at: Date.now(), l })).catch(() => {});
 
@@ -487,7 +501,7 @@ async function songReady() {
     const ids = () => w.getSounds(l => { if (!live() || !l || !l.length) return; scIds = l.map(x => x.id); if (scWant >= 0) song(scWant); });
     w.bind(E.READY, ids); ids();
     w.bind(E.FINISH, () => { if (live()) song((songAt + 1) % SONGS.length); });
-    w.bind(E.PLAY, () => w.getCurrentSound(s => { const n = s ? SONGS.findIndex(x => x[1] === s.id) : -1; if (live() && n >= 0) { songAt = n; markSong(); } }));
+    w.bind(E.PLAY, () => w.getCurrentSound(s => { const n = s ? SONGS.findIndex(x => x[1] === s.id) : -1; if (live() && n >= 0) { songAt = n; markSong(); played('song~' + s.id); } }));
   } catch {}
 }
 const GAMES = [['iron-tide', 'IRON TIDE'], ['sky-drop-bombs', 'SKY DROP BOMBS']];   // 형님이 만든 게임. GamePix에서 열린다
@@ -540,7 +554,7 @@ ${actors(v).length ? `<p class="meta">${T.with} ${actors(v).map(a => `<a href="$
   new() { const l = (HP.news || []).map(i => byId[i]).filter(Boolean); return l.length ? `<div class="pad"><h1>${T.new}</h1><h2></h2>${grid(l)}</div>` : pages.dramas(); },
   privacy: () => `<div class="pad"><h1>${T.privacy}</h1>${T.priv.map(p => `<p class="say">${p}</p>`).join('')}</div>`,
   music: () => `<div class="pad"><h1>${T.music}</h1><iframe class="sc" title="SoundCloud" allow="autoplay" src="${SC_URL}"></iframe><ol class="songs">${SONGS.map(([n], i) => `<li><button data-song="${i}" aria-pressed="${!i}"><i>${i + 1}</i><b>${esc(n)}</b>${icon}</button></li>`).join('')}</ol><p class="meta"><a href="https://soundcloud.com/ihtnlbes1wvp" target="_blank" rel="noopener">SoundCloud · 럭키세븐</a></p></div>`,
-  games: () => `<div class="pad"><h1>${T.game}</h1><ul class="games">${GAMES.map(([s, n], i) => `<li><a href="https://www.gamepix.com/play/${s}" target="_blank" rel="noopener"><img alt="" src="https://img.gamepix.com/games/${s}/cover/${s}.png?w=640&ar=16:10"><b>${n}</b><p>${T.games[i]}</p><span class="bt neon">${T.playgame}</span></a></li>`).join('')}</ul></div>`
+  games: () => `<div class="pad"><h1>${T.game}</h1><ul class="games">${GAMES.map(([s, n], i) => `<li><a data-game="${s}" href="https://www.gamepix.com/play/${s}" target="_blank" rel="noopener"><img alt="" src="https://img.gamepix.com/games/${s}/cover/${s}.png?w=640&ar=16:10"><b>${n}</b><p>${T.games[i]}</p><span class="bt neon">${T.playgame}</span></a></li>`).join('')}</ul></div>`
 };
 let auto = false;
 const TRY = /[?&]big/.test(location.search);   // 시험 화면: 주소 끝에 ?big. 첫 화면은 그대로 둔다
@@ -621,6 +635,7 @@ document.addEventListener('click', async e => {
   if (sb) { if (mem.get('sub', 0)) return panel(); sb.disabled = true; try { await post('/sub'); mem.set('sub', {}); mark(); panel(1); } catch { sb.disabled = false; toast(T.neterr); } return; }
   const cb = e.target.closest('[data-cc]'); if (cb) return pickCc(cb.dataset.cc);
   if (e.target.closest('[data-play]')) return feed ? feed.play() : play(v);
+  const gm = e.target.closest('[data-game]'); if (gm) played('game~' + gm.dataset.game);
   const so = e.target.closest('[data-song]'); if (so) return song(+so.dataset.song);
   if (e.target.closest('[data-after]')) return feed?.next();
   if (e.target.closest('[data-size]')) { if (!player) { wideOn = true; feed ? feed.play() : play(v); return full(true); } wideOn = !$('.big'); size(); return full(wideOn); }
@@ -629,7 +644,7 @@ document.addEventListener('click', async e => {
   const s = e.target.closest('[data-save]');
   if (s) { const l = mem.get('save', []), on = !l.includes(v.id); mem.set('save', on ? [v.id, ...l] : l.filter(x => x !== v.id)); if (on) feel(v, 2); s.setAttribute('aria-pressed', on); (s.querySelector('span') || s).textContent = on ? T.saved : T.save; }
   if (e.target.closest('[data-share]')) {
-    const u = HP.preview ? watchUrl(v) : location.href;   // 보내기
+    const u = HP.preview ? watchUrl(v) : location.origin + location.pathname + '?r=share';   // 보내기
     try { if (navigator.share && !HP.preview) return await navigator.share({ title: name(v), text: v.h[lang], url: u }); await navigator.clipboard.writeText(u); toast(T.copied); } catch {}
   }
 });
