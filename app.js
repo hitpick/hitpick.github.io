@@ -11,10 +11,10 @@ function layout(aw, ah, names = []) {
   const r = wide ? 28 : 20, p = wide ? 11 : 7, g = 7, mid2 = wide ? 22 : 18, blocks = [];   // mid2: 세로줄의 위아래 사이
   const put = (group, zone, col, rows, l, t, w, h, gap, radius, cell) => blocks.push({ group, zone, col, rows, l, t, w, h, gap, step: (h + gap) / rows, radius, cell });
   const C = wide ? 2 : 1, vw = (s - 2 * p - (C - 1) * g) / C, hh = (H - 2 * p - mid2) / 2;    // hh: 위 묶음과 아래 묶음의 높이
-  const n = Math.max(1, Math.round((hh + g) / (vw * 1.7 + g))), cr = `${Math.max(8, r - p)}px`;
+  const n = Math.max(1, Math.round((hh + g) / (vw * 1.7 + g))), m = Math.max(1, Math.floor((hh + g) / (vw * 9 / 16 + 34 + g))), cr = `${Math.max(8, r - p)}px`;
   for (const [group, left, a, b] of [['left', X[0], 'long', 'series'], ['right', X[2], 'video', 'short']]) for (let c = 0; c < C; c++) {
-    put(group, a, c, n, left + p + c * (vw + g), y + p, vw, hh, g, cr, cr);
-    put(group, b, c, n, left + p + c * (vw + g), y + p + hh + mid2, vw, hh, g, cr, cr);
+    put(group, a, c, m, left + p + c * (vw + g), y + p, vw, hh, g, cr, cr);
+    put(group, b, c, b === 'short' ? n : m, left + p + c * (vw + g), y + p + hh + mid2, vw, hh, g, cr, cr);
   }
   const k = wide ? 3 : 2, cw = (mw - (k - 1) * g) / k;
   for (let j = 0; j < k; j++) put('mid', 'star', j, 1, X[1] + j * (cw + g), Y[1] + p, cw, bar - 2 * p, g, '10px', '10px');
