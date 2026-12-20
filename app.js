@@ -289,7 +289,29 @@ const watchUrl = (v, n = 0) => v.list ? `https://www.youtube.com/playlist?list=$
 const phone = () => matchMedia('(pointer:coarse) and (max-width:1000px)').matches;
 let wideOn = phone() && matchMedia('(orientation:landscape)').matches;   // 처음에는 세운 그대로. 크게 보기를 눌러야 옆으로 눕는다
 const small = '<svg class="i" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>', large = '<svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
-const bar = more => `<div class="bar"><button data-size aria-label="${T.smaller}">${small}<span>${T.smaller}</span></button>${more ? `<button data-after aria-label="${T.next}"><svg class="i" viewBox="0 0 24 24"><path d="M6 5l8 7-8 7zM18 5v14"/></svg><span>${T.after}</span></button>` : ''}</div>`;
+// 시간 줄: 유튜브 것은 두 번 눌러야 해서, 영상 밖에 한 번만 누르면 바로 가는 줄을 따로 둔다
+const line = '<div class="seek" role="slider" aria-label="0:00"><i>0:00</i><span class="ln"><u></u></span><i></i></div>';
+const clock = t => { t = Math.max(0, t | 0); const h = t / 3600 | 0, m = (t % 3600) / 60 | 0, x = String(t % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
+let pull = null, hold = 0;
+const span = () => player?.getDuration?.() || 0;
+function tick(f) {
+  const d = span(); if (!d || (f == null && (pull || Date.now() < hold))) return;
+  f ??= player.getCurrentTime() / d;
+  for (const e of [feed ? feed.el.querySelectorAll('.sl')[feed.at]?.querySelector('.seek') : $('.watch > .seek'), $('.bar .seek')]) if (e) {
+    e.style.setProperty('--f', Math.min(1, f)); const [a, b] = e.querySelectorAll('i'); a.textContent = clock(f * d); b.textContent = clock(d); e.setAttribute('aria-label', clock(f * d));
+  }
+}
+setInterval(tick, 250, null);
+const spot = e => { const q = pull.getBoundingClientRect(), ax = getComputedStyle(pull).getPropertyValue('--ax').trim(), f = ax === 'y' ? (e.clientY - q.top) / q.height : (e.clientX - q.left) / q.width; return Math.max(0, Math.min(1, ax === 'rx' ? 1 - f : f)); };
+const jump = f => { hold = Date.now() + 900; tick(f); player.seekTo(Math.min(f * span(), span() - 0.5), true); player.playVideo?.(); };
+document.addEventListener('pointerdown', e => {
+  const k = e.target.closest?.('.seek'); if (!k || e.button) return; e.preventDefault();
+  if (!span()) { if (!player) feed ? feed.play() : play(byId[route.id]); return; }
+  pull = k.querySelector('.ln'); try { k.setPointerCapture(e.pointerId); } catch {} pull.last = spot(e); pull.moved = false; jump(pull.last);
+});
+document.addEventListener('pointermove', e => { if (!pull) return; const f = spot(e); if (Math.abs(f - pull.last) > .005) { pull.last = f; pull.moved = true; tick(f); } });
+for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, () => { if (!pull) return; const p = pull; pull = null; if (p.moved && span()) jump(p.last); });
+const bar = more => `<div class="bar"><button data-size aria-label="${T.smaller}">${small}<span>${T.smaller}</span></button>${line}${more ? `<button data-after aria-label="${T.next}"><svg class="i" viewBox="0 0 24 24"><path d="M6 5l8 7-8 7zM18 5v14"/></svg><span>${T.after}</span></button>` : ''}</div>`;
 const size = () => { const e = $('.fp') || $('.box'), v = byId[route?.id]; e?.classList.toggle('big', !!player && wideOn && phone() && v?.kind !== 'short'); };
 /* 크게: 폰 화면 전체를 쓰고 옆으로 눕힌다. 안 되는 폰(아이폰 등)은 화면 안에서 영상만 눕힌다 */
 const full = async on => {
@@ -338,7 +360,7 @@ const flows = v => !!v && !HP.preview && (clip(v) || brief(v));
 let feed = null;
 const shuffle = a => { a = [...a]; for (let i = a.length; i-- > 1;) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const slide = v => { const saved = mem.get('save', []).includes(v.id);
-  return `<section class="sl ${v.kind === 'short' ? 'up' : 'wide'}"><div class="st"><div class="fb"><img alt="" loading="lazy" src="${thumb(v)}" onload="${tall}" onerror="this.onload=this.onerror=null;this.src='${thumb(v, 1)}'"><button class="go" data-play aria-label="${T.play}">${icon}</button></div></div>
+  return `<section class="sl ${v.kind === 'short' ? 'up' : 'wide'}"><div class="st"><div class="fb"><img alt="" loading="lazy" src="${thumb(v)}" onload="${tall}" onerror="this.onload=this.onerror=null;this.src='${thumb(v, 1)}'"><button class="go" data-play aria-label="${T.play}">${icon}</button></div></div>${line}
 <div class="in"><div><h1>${esc(name(v))}</h1>${v.h[lang] ? `<p class="say">${esc(v.h[lang])}</p>` : ''}<p class="meta">${[clip(v) ? '' : v.y, len(v), esc(v.ch)].filter(Boolean).join(' · ')}</p></div>${subBtn()}</div>
 <div class="side"><button data-save aria-pressed="${saved}"><svg class="i" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4.500L6 21z"/></svg><span>${saved ? T.saved : T.save}</span></button><button data-share><svg class="i" viewBox="0 0 24 24"><path d="M4 12v7h16v-7M12 15V3M8 7l4-4 4 4"/></svg><span>${T.share}</span></button><a target="_blank" rel="noopener" href="${watchUrl(v)}"><svg class="i" viewBox="0 0 24 24"><rect x="2.500" y="5" width="19" height="14" rx="4"/><path d="M10 9v6l5-3z"/></svg><span>YouTube</span></a>${v.kind === 'short' || !phone() ? '' : `<button data-size>${large}<span>${T.bigger}</span></button>`}</div></section>`; };
 function makeFeed(v, begin) {
@@ -415,7 +437,7 @@ const pages = {
     if (flows(v)) return '<div id="feed" tabindex="0"></div>';
     const saved = mem.get('save', []).includes(id), poster = HP.preview ? `<img alt="" src="${art(v)}">` : `<img alt="" src="${thumb(v, 1)}">`;
     const start = HP.preview ? `<a class="go" target="_blank" rel="noopener" href="${watchUrl(v)}">${icon}<span>${T.noplay}</span></a>` : `<button class="go" data-play aria-label="${T.play}">${icon}</button>`;
-    return `<article class="watch"><div class="box${v.kind === 'short' ? ' tall' : ''}">${poster}${start}</div><div class="pad"><h1>${esc(name(v))}</h1>${v.h[lang] ? `<p class="hook">${esc(v.h[lang])}</p>` : ''}
+    return `<article class="watch"><div class="box${v.kind === 'short' ? ' tall' : ''}">${poster}${start}</div>${HP.preview ? '' : line}<div class="pad"><h1>${esc(name(v))}</h1>${v.h[lang] ? `<p class="hook">${esc(v.h[lang])}</p>` : ''}
 <p class="meta">${[lang === 'ko' ? v.title : v.ko, v.y, len(v), kind(v), [T.kr, T.sub, T.sub2, T.dub][v.en]].filter((x, i, a) => x && x !== name(v)).map(esc).join(' · ')}</p>
 ${actors(v).length ? `<p class="meta">${T.with} ${actors(v).map(a => `<a href="${url('stars/' + slug(a) + '/')}" data-go="stars/${slug(a)}/">${esc(a)}</a>`).join(', ')}</p>` : ''}
 <p class="meta">YouTube · ${esc(v.ch)}</p>
