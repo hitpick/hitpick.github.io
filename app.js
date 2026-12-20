@@ -4,14 +4,14 @@
 //  drawH(자리, 신호) -> SVG 글자
 function layout(aw, ah, names = []) {
   const wide = aw > ah * 0.8;                              // 큰 화면
-  const W = wide ? Math.min(aw - 80, ah * 1.35) : aw - 24, H = ah - 26, x = (aw - W) / 2, y = 14;
-  const s = W * (wide ? 0.3 : 0.275), mw = W - 2 * s;      // 세로줄 폭, 가운데 폭
+  const W = wide ? Math.min(aw - 80, ah * 1.35) : aw - 12, H = ah - 26, x = (aw - W) / 2, y = 14;
+  const s = W * (wide ? 0.3 : 0.285), mw = W - 2 * s;      // 세로줄 폭, 가운데 폭
   const bar = H * (wide ? 0.2 : 0.17), half = (H - bar) / 2;
   const X = [x, x + s, x + s + mw, x + W], Y = [y, y + half, y + half + bar, y + H];
-  const r = wide ? 28 : 20, p = wide ? 11 : 7, g = 7, mid2 = wide ? 22 : 18, blocks = [];   // mid2: 세로줄의 위아래 사이
+  const r = wide ? 28 : 20, p = wide ? 10 : 5, g = wide ? 8 : 6, mid2 = wide ? 22 : 18, blocks = [];   // mid2: 세로줄의 위아래 사이
   const put = (group, zone, col, rows, l, t, w, h, gap, radius, cell) => blocks.push({ group, zone, col, rows, l, t, w, h, gap, step: (h + gap) / rows, radius, cell });
   const C = wide ? 2 : 1, vw = (s - 2 * p - (C - 1) * g) / C, hh = (H - 2 * p - mid2) / 2;    // hh: 위 묶음과 아래 묶음의 높이
-  const n = Math.max(1, Math.round((hh + g) / (vw * 1.7 + g))), m = Math.max(1, Math.floor((hh + g) / (vw * 9 / 16 + 34 + g))), cr = `${Math.max(8, r - p)}px`;
+  const n = Math.max(1, Math.round((hh + g) / (vw * 1.7 + g))), m = n, cr = `${Math.max(8, r - p)}px`;
   for (const [group, left, a, b] of [['left', X[0], 'long', 'series'], ['right', X[2], 'video', 'short']]) for (let c = 0; c < C; c++) {
     put(group, a, c, m, left + p + c * (vw + g), y + p, vw, hh, g, cr, cr);
     put(group, b, c, b === 'short' ? n : m, left + p + c * (vw + g), y + p + hh + mid2, vw, hh, g, cr, cr);
@@ -249,14 +249,14 @@ const img = v => !HP.preview && v.kind === 'short' ? `<img alt="" loading="lazy"
 function paint(el, b) {
   // 칸을 장면 사진으로 꽉 채우고 제목을 아래에 크게 쓴다. 드라마와 가로 동영상은 글씨가 없는 장면(shots.txt)을 쓴다
   const v = el.item, i = new Image(), up = v.kind === 'short', flat = b.w > b.h, zoom = n => { i.style.transform = n > 1 ? `scale(${n})` : ''; }; i.alt = ''; i.draggable = false; el.append(i);
-  if (!up || flat) { const t = document.createElement('p'); t.textContent = name(v); el.append(t); }
+  if (!up || flat) { const t = document.createElement('p'), q = document.createElement('span'); q.textContent = name(v); t.append(q); el.append(t); }
   if (HP.preview) { i.src = art(v); return; }
   if (up) {
     const low = () => { i.onload = i.onerror = null; i.src = thumb(v, 1); };
-    i.onerror = low; i.onload = () => { if (i.naturalWidth <= 120) low(); }; if (flat) { zoom(3.17 * Math.max(1, b.w / b.h * 9 / 16)); i.style.transformOrigin = '50% 40%'; } i.src = thumb(v); return;
+    i.onerror = low; i.onload = () => { if (i.naturalWidth <= 120) low(); }; if (flat) { zoom(3.17 * Math.max(1, b.w / b.h * 9 / 16)); i.style.transformOrigin = '50% 40%'; } else zoom(Math.max(1, b.w / (b.step - b.gap) * 16 / 9)); i.src = thumb(v); return;
   }
   const k = v.p[0], bars = v.p[1] ? 1.28 : 1, wide = Math.max(1, b.w / b.h * 9 / 16), low = () => { i.onload = i.onerror = null; zoom(Math.max(1, bars / wide)); i.src = `https://i.ytimg.com/vi/${v.t}/mq${k}.jpg`; };
-  i.onerror = low; i.onload = () => { if (i.naturalWidth <= 120) low(); }; zoom(Math.max(1, 1.345 * bars / Math.max(1, b.w / b.h * 3 / 4))); i.src = `https://i.ytimg.com/vi/${v.t}/sd${k}.jpg`;
+  i.onerror = low; i.onload = () => { if (i.naturalWidth <= 120) low(); }; zoom(Math.max(1, bars / wide)); i.src = `https://i.ytimg.com/vi/${v.t}/maxres${k}.jpg`;
 }
 
 // ---- 재생 ----

@@ -48,7 +48,9 @@ h1{margin:0;font-size:26px;line-height:1.15;font-weight:800;text-wrap:balance}h2
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 #board .cell{background:#0c0f1c;text-align:left}
-#board .cell p{position:absolute;inset:auto 0 0;margin:0;padding:26px 8px 8px;font-size:15px;line-height:18px;font-weight:800;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;background:linear-gradient(#0000,#000b 45%,#000e);text-shadow:0 1px 3px #000;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#board .cell img{filter:brightness(1.1) saturate(1.12)}
+#board .cell p{position:absolute;inset:auto 0 0;margin:0;padding:12px 7px 7px;white-space:normal;text-overflow:clip;background:linear-gradient(#0000,#0009);overflow:visible}
+#board .cell p span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:15px;line-height:18px;font-weight:800;word-break:keep-all;overflow-wrap:anywhere;text-shadow:0 0 3px #000,0 1px 2px #000,0 0 8px #000c}
 .row{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:-4px -16px 18px;padding:0 16px}.row .bt{flex:none}
 .box.tall{aspect-ratio:9/16;width:auto;height:min(68dvh,178vw);max-height:none;margin:auto;max-width:100%}
 .grid.tall{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:14px 8px}.grid.tall .pic{aspect-ratio:9/16}.grid.tall b,.grid b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.grid.tall b{font-size:13px}.grid.tall small{display:none}
@@ -71,4 +73,4 @@ h1{margin:0;font-size:26px;line-height:1.15;font-weight:800;text-wrap:balance}h2
 .big iframe{inset:auto;position:absolute;border:0}
 @media(orientation:portrait){.big{--v:min(100vw,(100dvh - 64px)*9/16)}.big iframe{width:calc(var(--v)*16/9);height:var(--v);left:50%;top:calc((100dvh - 64px)/2);transform:translate(-50%,-50%) rotate(90deg)}.big .bar{left:0;right:0;bottom:4px;justify-content:space-between;padding:0 10px;flex-direction:row-reverse}.bar button{transform:rotate(90deg)}}
 @media(orientation:landscape){.big{--v:min(100dvh,(100vw - 72px)*9/16)}.big iframe{height:var(--v);width:calc(var(--v)*16/9);left:calc((100vw - 72px)/2);top:50%;transform:translate(-50%,-50%)}.big .bar{right:8px;top:0;bottom:0;flex-direction:column;justify-content:space-between;padding:10px 0}}
-@media(min-width:800px){#board .cell p{font-size:17px;line-height:21px;padding:30px 12px 10px}}
+@media(min-width:800px){#board .cell p{padding:16px 12px 10px}#board .cell p span{font-size:17px;line-height:21px}}
