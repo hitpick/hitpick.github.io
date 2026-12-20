@@ -1,0 +1,20 @@
+name: picks
+on:
+  schedule:
+    - cron: '23 11 * * *'
+  push:
+    branches: [main]
+    paths: ['.github/workflows/picks.yml']
+permissions:
+  contents: write
+jobs:
+  picks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 .github/picks.py
+      - run: |
+          git config user.name hitpick; git config user.email hitpick@users.noreply.github.com
+          git add picks-*.xml; git commit -qm "daily picks" || exit 0
+          git pull -q --rebase; git push -q; sleep 120
+          for l in en hi id ko; do curl -sS -o /dev/null -w "$l %{http_code}\n" -d hub.mode=publish --data-urlencode "hub.url=https://hitpick.github.io/picks-$l.xml" https://pubsubhubbub.appspot.com/; done
