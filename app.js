@@ -62,8 +62,8 @@ const MAX = 12, TAP = 10, SWIPE = 24;                      // 한 번에 최대 
 const mod = (a, n) => ((a % n) + n) % n;
 const still = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 
-function makeBoard(root, { feeds, names, pos = {}, onOpen, onRoom, onRest = () => {} }) {
-  let o, on = false, drag = null, wheelAt = 0, rest = 0;
+function makeBoard(root, { feeds, names, pos = {}, onOpen, onRoom, onRest = () => {}, big = false }) {
+  let all = false, o, on = false, drag = null, wheelAt = 0, rest = 0;
   const G = Object.fromEntries(GROUPS.map(g => [g, { p: 0, blocks: [], raf: 0, spin: null }]));
   // 줄마다 나올 차례. skip: 다른 자리에 이미 보여서 잠깐 미룬 것
   const src = Object.fromEntries(Object.keys(feeds).map(z => [z, { n: pos[z] || 0, skip: [] }]));
@@ -118,13 +118,29 @@ function makeBoard(root, { feeds, names, pos = {}, onOpen, onRoom, onRest = () =
     }
     if (!G[g].spin) for (const b of blocks) b.hi = f + b.rows;
   }
+  // 크게 튀어나오기: 멈추면 맨 위 영상 하나가 커지고, 돌리면 제자리로 작아진다
+  let win = null, popAt = 0, begun = false;
+  const any = () => GROUPS[Math.random() * 3 | 0];
+  function pop(g, quick) {
+    if (!big || win || drag || GROUPS.some(x => G[x].raf || G[x].spin) || !o) return;
+    const b = G[g].blocks.reduce((a, c) => c.t < a.t ? c : a), v = b.got.get(G[g].p); if (!v) return;
+    const w = o.wide ? Math.min(620, o.aw * 0.5) : o.aw * 0.82, h = w * 9 / 16 + 66, cx = b.l + b.w / 2, cy = b.t + (b.step - b.gap) / 2;
+    const l = Math.max(o.X[0] + 2, Math.min(o.X[3] - w - 2, cx - w / 2)), t = o.Y[0] + 12, el = document.createElement('button');
+    el.className = 'cell win'; el.item = v; el.setAttribute('aria-label', v.label || v.title);
+    el.style.cssText = `left:${l}px;top:${t}px;width:${w}px;height:${h}px;transform-origin:${cx - l}px ${cy - t}px;--s:${b.w / w}`;
+    v.paint?.(el, { zone: 'hit', w, step: h, gap: 0 });
+    win = { el, g }; root.append(el);
+    if (quick || still()) el.classList.add('up', 'now'); else { el.offsetWidth; el.classList.add('up'); }
+  }
+  const popSoon = g => { clearTimeout(popAt); if (big) popAt = setTimeout(() => pop(g), 140); };
+  function drop() { clearTimeout(popAt); if (!win) return false; const { el } = win; win = null; el.classList.remove('up', 'now'); el.item = null; setTimeout(() => el.remove(), still() ? 0 : 230); return true; }
   function settled() {
     clearTimeout(rest);
     rest = setTimeout(() => onRest(GROUPS.flatMap(g => G[g].blocks.flatMap(b => Array.from({ length: b.rows }, (_, j) => b.got.get(G[g].p + j)))).filter(Boolean)), 1000);
   }
   function go(g, to, ms, done) {
     const s = G[g], from = s.p, t0 = performance.now(); cancelAnimationFrame(s.raf); clearTimeout(rest);
-    const end = () => { s.p = to; s.raf = 0; done?.(); draw(g); if (GROUPS.every(x => !G[x].raf)) settled(); };
+    const end = () => { s.p = to; s.raf = 0; done?.(); draw(g); if (GROUPS.every(x => !G[x].raf)) { settled(); popSoon(all ? any() : g); all = false; } };
     if (still() || !ms) return end();
     const step = now => {
       const t = Math.min(1, Math.max(0, (now - t0) / ms));
@@ -133,11 +149,13 @@ function makeBoard(root, { feeds, names, pos = {}, onOpen, onRoom, onRest = () =
     };
     s.raf = requestAnimationFrame(step);
   }
-  const move = (g, n) => !G[g].spin && go(g, Math.round(G[g].p) + n, Math.min(1400, 400 + 85 * Math.abs(n)));
+  const move = (g, n) => !G[g].spin && (drop(), 1) && go(g, Math.round(G[g].p) + n, Math.min(1400, 400 + 85 * Math.abs(n)));
 
   // H 버튼: 전부 새 영상으로. 멈춘 뒤 아래로 내리면 돌리기 전 영상이 나온다
   function spin() {
     if (drag || GROUPS.some(g => G[g].spin)) return;
+    if (drop()) return void setTimeout(spin, 200);
+    all = true;
     for (const g of GROUPS) { const s = G[g]; cancelAnimationFrame(s.raf); s.raf = 0; s.p = Math.round(s.p); draw(g); }
     for (const g of GROUPS) {
       const s = G[g], rows = Math.max(...s.blocks.map(b => b.rows)), extra = EXTRA[g] * (rows > 1 ? 1 : 0.5) | 0;
@@ -164,13 +182,18 @@ function makeBoard(root, { feeds, names, pos = {}, onOpen, onRoom, onRest = () =
     const a = document.createElement('button'); a.className = 'antenna'; a.setAttribute('aria-label', '우리 방'); a.onclick = () => onRoom?.();
     a.style.cssText = `position:absolute;left:${o.antenna.l}px;top:${o.antenna.t}px;width:${o.antenna.w}px;height:${o.antenna.h}px;background:none;border:0`;
     root.append(a); GROUPS.forEach(draw); settled();
+    if (big) {
+      if (win) { const g = win.g; win = null; pop(g, true); }
+      else if (!begun) { begun = true; setTimeout(spin, 450); }
+      else popSoon(any());
+    }
   }
 
   // 손가락이 어느 줄에 있나. 칸 밖이나 틈이어도 그 줄로 본다
   const groupAt = x => { const r = x - root.getBoundingClientRect().left; return r < o.X[1] ? 'left' : r > o.X[2] ? 'right' : 'mid'; };
   root.addEventListener('pointerdown', e => {
     if (drag || e.button || e.target.closest('.antenna')) return;
-    const g = groupAt(e.clientX), s = G[g]; if (s.spin) return;
+    const g = win && win.el.contains(e.target) ? win.g : groupAt(e.clientX), s = G[g]; if (s.spin) return; clearTimeout(popAt);
     const moving = !!s.raf; cancelAnimationFrame(s.raf); s.raf = 0; clearTimeout(rest);
     drag = { id: e.pointerId, g, y0: e.clientY, p0: s.p, step: s.blocks[0].step, cell: moving ? null : e.target.closest('.cell'), far: 0, log: [[e.timeStamp, e.clientY]] };
     try { root.setPointerCapture(e.pointerId); } catch {}
@@ -179,12 +202,12 @@ function makeBoard(root, { feeds, names, pos = {}, onOpen, onRoom, onRest = () =
     if (!drag || e.pointerId !== drag.id) return;
     const dy = drag.y0 - e.clientY; drag.far = Math.max(drag.far, Math.abs(dy));
     drag.log.push([e.timeStamp, e.clientY]); while (drag.log.length > 2 && e.timeStamp - drag.log[0][0] > 90) drag.log.shift();
-    if (drag.far > TAP) { G[drag.g].p = drag.p0 + Math.max(-MAX, Math.min(MAX, dy / drag.step)); draw(drag.g); }
+    if (drag.far > TAP) { drop(); G[drag.g].p = drag.p0 + Math.max(-MAX, Math.min(MAX, dy / drag.step)); draw(drag.g); }
   });
   const up = e => {
     if (!drag || e.pointerId !== drag.id) return;
     const d = drag, s = G[d.g]; drag = null;
-    if (e.type === 'pointerup' && d.far <= TAP) { s.p = Math.round(s.p); draw(d.g); settled(); if (d.cell?.item) onOpen?.(d.cell.item, d.cell); return; }
+    if (e.type === 'pointerup' && d.far <= TAP) { s.p = Math.round(s.p); draw(d.g); settled(); if (d.cell?.item) onOpen?.(d.cell.item, d.cell); else popSoon(d.g); return; }
     const dy = d.y0 - e.clientY, [t1, y1] = d.log[0], v = e.type === 'pointerup' ? (y1 - e.clientY) / Math.max(16, e.timeStamp - t1) : 0;  // px/ms
     let n = Math.round(dy / d.step + v * 1000 * 0.35 / d.step);
     if (e.type === 'pointerup' && Math.abs(dy) >= SWIPE && Math.sign(n) !== Math.sign(dy)) n = Math.sign(dy);
@@ -202,7 +225,7 @@ function makeBoard(root, { feeds, names, pos = {}, onOpen, onRoom, onRest = () =
     pos: () => Object.fromEntries(Object.entries(src).map(([z, c]) => [z, c.n % (feeds[z].length || 1)])),
     shown: () => GROUPS.flatMap(g => G[g].blocks.flatMap(b => Array.from({ length: b.rows }, (_, j) => ({ zone: b.zone, id: b.got.get(Math.round(G[g].p) + j)?.id })))),
     busy: () => GROUPS.some(g => G[g].raf),
-    stop() { ro.disconnect(); GROUPS.forEach(g => cancelAnimationFrame(G[g].raf)); clearTimeout(rest); }
+    stop() { ro.disconnect(); GROUPS.forEach(g => cancelAnimationFrame(G[g].raf)); clearTimeout(rest); clearTimeout(popAt); }
   };
 }
 
@@ -418,6 +441,7 @@ ${actors(v).length ? `<p class="meta">${T.with} ${actors(v).map(a => `<a href="$
   games: () => `<div class="pad"><h1>${T.game}</h1><ul class="games">${GAMES.map(([s, n], i) => `<li><a href="https://www.gamepix.com/play/${s}" target="_blank" rel="noopener"><img alt="" src="https://img.gamepix.com/games/${s}/cover/${s}.png?w=640&ar=16:10"><b>${n}</b><p>${T.games[i]}</p><span class="bt neon">${T.playgame}</span></a></li>`).join('')}</ul></div>`
 };
 let auto = false;
+const TRY = /[?&]big/.test(location.search);   // 시험 화면: 주소 끝에 ?big. 첫 화면은 그대로 둔다
 function show() {
   stop(); route = read(); if (!pages[route.page] && route.page !== 'home') route = { page: 'home' };
   const home = route.page === 'home', view = $('#view');
@@ -436,7 +460,7 @@ function start() {
   const z = n => shuffle(M.filter(v => v.z.includes(n))), or = (a, b) => a.length ? shuffle(a) : shuffle(b);
   const Z = { long: or(M.filter(v => !v.list), M), series: or(M.filter(v => v.list), M), star: z('star'), hit1: z('hit'), pick1: z('pick'), video: or(V, S.slice(S.length >> 1)), short: or(V.length ? S : S.slice(0, S.length >> 1), M) };
   const mix = or([...V, ...S], M), half = mix.length >> 1; Z.hit2 = mix.slice(0, half); Z.pick2 = mix.slice(half); if (V.length) { Z.hit2 = shuffle(V); Z.pick2 = shuffle(V); }
-  board = makeBoard($('#board'), { feeds: Z, names: [T.drama, `${T.video} · ${T.short}`], onOpen: v => go('d/' + v.id + '/'), onRoom: () => go('music/') });
+  board = makeBoard($('#board'), { feeds: Z, names: [T.drama, `${T.video} · ${T.short}`], onOpen: v => go('d/' + v.id + '/'), onRoom: () => go('music/'), big: TRY });
 }
 function setup() {
   T = HP.ui[lang]; document.documentElement.lang = lang;
