@@ -12,8 +12,12 @@ jobs:
       - uses: actions/checkout@v4
       - run: curl -fsS --retry 3 "https://hitpick-api.hitpick.workers.dev/mini?full=$(date +%s)" -o mini.json && test $(stat -c%s mini.json) -gt 100000
       - run: |
+          B=https://hitpick-api.hitpick.workers.dev/pool; : > pool.jsonl
+          for o in $(seq 0 3000 45000); do curl -fsS --retry 3 "$B?o=$o&x=$(date +%s)" -o p.json; n=$(jq length p.json); jq -c '.[]' p.json >> pool.jsonl; [ "$n" -lt 3000 ] && break; done
+          curl -fsS --retry 3 "$B?t=found&x=$(date +%s)" | jq -c '.[]' >> pool.jsonl; wc -l pool.jsonl; gzip -9f pool.jsonl; rm -f p.json
+      - run: |
           git config user.name hitpick && git config user.email hitpick@users.noreply.github.com
-          git add mini.json && git commit -qm "drama list" && git push -q || true
+          git add mini.json pool.jsonl.gz && git commit -qm "drama list" && git push -q || true
       - run: |
           K=5f0c9a7e31d84b62a9e4c7d108b35f26; H=hitpick.github.io
           curl -fsS https://$H/sitemap.xml | grep -o '<loc>[^<]*' | sed 's/<loc>//' | jq -R . | jq -s --arg k $K --arg h $H '{host:$h,key:$k,keyLocation:("https://"+$h+"/"+$k+".txt"),urlList:.}' > b.json
