@@ -366,11 +366,11 @@ async function api() { if (window.YT?.Player) return; const r = new Promise(ok =
 const watchUrl = (v, n = 0) => v.list ? `https://www.youtube.com/playlist?list=${v.list}` : `https://www.youtube.com/watch?v=${v.v[n]}`;
 // 크게 보기: 가로 영상을 옆으로 눕혀 폰 화면을 꽉 채운다. 버튼은 영상 밖 빈 줄에 둔다(재생기를 가리지 않는다)
 const phone = () => matchMedia('(pointer:coarse) and (max-width:1000px)').matches;
-const upright = v => !!v && (v.kind === 'short' || !!v.up);
-// 세로 영상은 처음부터 폰을 세운 채 꽉 채운다(tall). 축소하면 small. 가로 영상은 누르면 눕혀서 꽉 채운다(side)
+const upright = v => !!v && (v.kind === 'short' || !!v.up), standing = () => upright(byId[route?.id]) || (/^(music|my)$/.test(route?.page) && !!mq[mi]?.[6]);   // 지금 트는 것이 세로로 찍은 것인가
+// 늘 폰을 세운 채로 시작한다(tall). 세로 영상은 꽉 차고, 가로 영상은 폭을 꽉 채운다. 버튼을 눌렀을 때만 눕힌다(side)
 let fit = 'tall', opening = false, anew = true;
 // 새로 열면 늘 꽉 차게 시작한다. 축소한 것은 그 화면에 있는 동안만 이어진다
-const start1 = up => { opening = true; if (!anew) return size(); anew = false; fit = up ? 'tall' : 'side'; size(); if (!up) full(true); };
+const start1 = up => { opening = true; if (!anew) return size(); anew = false; fit = 'tall'; size(); };
 const small = '<svg class="i" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>', large = '<svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
 // 시간 줄: 유튜브 것은 두 번 눌러야 해서, 영상 밖에 한 번만 누르면 바로 가는 줄을 따로 둔다
 const line = '<div class="seek" role="slider" aria-label="0:00"><i>0:00</i><span class="ln"><u></u></span><i></i></div>';
@@ -396,7 +396,7 @@ document.addEventListener('pointermove', e => { if (!pull) return; const f = spo
 for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, () => { if (!pull) return; const p = pull; pull = null; if (p.moved && span()) jump(p.last); });
 const bar = more => `<div class="bar"><button data-size aria-label="${T.smaller}">${small}<span>${T.smaller}</span></button>${line}${more ? `<button data-after aria-label="${T.next}"><svg class="i" viewBox="0 0 24 24"><path d="M6 5l8 7-8 7zM18 5v14"/></svg><span>${T.after}</span></button>` : ''}</div>`;
 const size = () => {
-  const e = $('.fp') || $('.box') || $('.mp'), v = byId[route?.id], up = upright(v), on = phone() && (!!player || opening), tall = on && up && fit === 'tall' && !feed;
+  const e = $('.fp') || $('.box') || $('.mp'), up = standing(), on = phone() && (!!player || opening), tall = on && up && fit === 'tall' && !feed;
   $('#app').classList.toggle('fit', !!feed && phone() && fit !== 'small');
   if (!e) return; e.classList.toggle('big', tall || (on && !up && fit === 'side')); e.classList.toggle('v', tall);
 };
@@ -406,11 +406,11 @@ const full = async on => {
   if (!phone()) return;
   try {
     if (!on) { if (document.fullscreenElement) await document.exitFullscreen(); return; }
-    await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await screen.orientation.lock(upright(byId[route?.id]) ? 'portrait' : 'landscape');
+    await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await screen.orientation.lock(standing() ? 'portrait' : 'landscape');
   } catch {}
 };
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && phone() && fit === 'side') setFit('tall'); });
-matchMedia('(orientation:landscape)').addEventListener('change', e => { if (e.matches && player && !upright(byId[route?.id])) setFit('side'); else size(); });   // 폰을 옆으로 돌리면 저절로 크게
+matchMedia('(orientation:landscape)').addEventListener('change', e => { if (e.matches && player && !standing()) setFit('side'); else size(); });   // 폰을 옆으로 돌리면 저절로 크게
 const grow = v => phone() ? `<button class="bt on" data-size>${upright(v) ? T.tallfit : T.sidefit}</button>` : '';
 function stop() { opening = false; judge(); clearInterval(timer); feed?.ro.disconnect(); feed = null; try { player?.destroy(); } catch {} player = null; }
 async function play(v, n = 0) {
@@ -516,10 +516,10 @@ const markSong = () => document.querySelectorAll('.tn').forEach(b => b.setAttrib
 const songEnd = () => { clearInterval(timer); songOn++; try { myt?.destroy(); } catch {} myt = null; mytOk = false; scW = null; scIds = null; mi = -1; };
 const nextSong = () => { if (mq.length) song((mi + 1) % mq.length); };
 async function song(i, tap) {
-  const r = mq[i], b = $('.mp'), my = ++songOn; if (!r || !b) return; mi = i; markSong(); $('.mpw').classList.add('go1'); $('.mr b').textContent = r[1]; $('.mr').classList.toggle('sc1', mine1(r)); clearInterval(timer); const live = () => my === songOn && b.isConnected;
+  const r = mq[i], b = $('.mp'), my = ++songOn; if (!r || !b) return; mi = i; markSong(); size(); $('.mpw').classList.add('go1'); $('.mr b').textContent = r[1]; $('.mr').classList.toggle('sc1', mine1(r)); clearInterval(timer); const live = () => my === songOn && b.isConnected;
   mem.set('mseen', [r, ...mem.get('mseen', []).filter(x => x[0] !== r[0])].slice(0, 100));
   if (mine1(r)) { b.dataset.on = 'sc'; try { myt?.pauseVideo?.(); } catch {} scWant = r[0]; return scGo(); }
-  b.dataset.on = 'yt'; scWant = 0; if (tap) { anew = !!r[4]; if (r[4]) start1(false); else setFit('tall'); } try { scW?.pause(); } catch {}
+  b.dataset.on = 'yt'; scWant = 0; if (tap) { if (!r[4]) setFit('tall'); else start1(false); } try { scW?.pause(); } catch {}
   if (myt) { if (mytOk) myt.loadVideoById(r[0]); return; }
   try { await api(); } catch { opening = false; size(); return toast(T.neterr); }
   if (!live()) return;
@@ -613,7 +613,7 @@ ${actors(v).length ? `<p class="meta">${T.with} ${actors(v).map(a => `<a href="$
   games: () => `<div class="pad"><h1>${T.game}</h1><ul class="games">${GAMES.map(([s, n], i) => `<li><a data-game="${s}" href="https://www.gamepix.com/play/${s}" target="_blank" rel="noopener"><img alt="" src="https://img.gamepix.com/games/${s}/cover/${s}.png?w=640&ar=16:10"><b>${n}</b><p>${T.games[i]}</p><span class="bt neon">${T.playgame}</span></a></li>`).join('')}</ul></div>`
 };
 let auto = false;
-const TRY = /[?&]big/.test(location.search);   // 시험 화면: 주소 끝에 ?big. 첫 화면은 그대로 둔다
+const TRY = true;   // 2026-12-20 형님 지시: 올리면 위 영상이, 내리면 아래 영상이 커지는 첫 화면
 function show() {
   stop(); songEnd(); fit = 'tall'; anew = true; $('#app').classList.remove('fit'); route = read(); if (!pages[route.page] && route.page !== 'home') route = { page: 'home' };
   const home = route.page === 'home', view = $('#view');
@@ -702,7 +702,7 @@ document.addEventListener('click', async e => {
   const rs = e.target.closest('.kp[data-save]'); if (rs) { const id = rs.dataset.save, l = mem.get('save', []), on = !l.includes(id); mem.set('save', on ? [id, ...l] : l.filter(x => x !== id)); if (on) feel(byId[id], 2); rs.setAttribute('aria-pressed', on); return toast(on ? T.saved : T.unsaved); }
   if (e.target.closest('[data-after]')) return feed ? feed.next() : nextSong();
   if (e.target.closest('[data-size]')) {
-    const up = upright(v); if (!player) { if (route.page === 'music' || route.page === 'my') return; feed ? feed.play() : play(v); return; }
+    const up = standing(); if (!player) { if (route.page === 'music' || route.page === 'my') return; feed ? feed.play() : play(v); return; }
     if (up) { const go1 = feed ? fit === 'small' : !$('.big'); setFit(go1 ? 'tall' : 'small'); return full(go1 && !feed); }
     const go1 = !$('.big'); setFit(go1 ? 'side' : 'tall'); return full(go1);
   }
