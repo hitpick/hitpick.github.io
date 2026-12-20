@@ -347,13 +347,27 @@ function makeFeed(v, begin) {
 
 // ---- 화면 ----
 // 형님이 만든 노래. 사운드클라우드 공식 재생기로 튼다. 한 곡이 끝나면 다음 곡으로 넘어간다
-const SONGS = [['Love Will Never Cease', 'love-will-never-cease'], ['My Dream Will Never Be Broken', 'my-dream-will-never-be-broken'], ['Your Fragrance', 'your-fragrance'], ['Your Fragrance (2)', 'your-fragrance-2'], ['Until the Dawn', 'until-the-dawn'], ['My First Love', 'my-first-love'], ['Echoes of You', 'echoes-of-you'], ['Toward My Inner Dream (K-pop)', 'toward-my-inner-dream-k-pop'], ['The Girl Who Makes My Heart Beat (K-pop)', 'the-girl-who-makes-my-heart'], ['Scent of You (K-pop)', 'scent-of-you-k-pop']];
-const scUrl = (i, go) => `https://w.soundcloud.com/player/?url=${encodeURIComponent('https://soundcloud.com/ihtnlbes1wvp/' + SONGS[i][1])}&visual=true&color=%239a8bff&hide_related=true&show_comments=false&show_reposts=false${go ? '&auto_play=true' : ''}`;
-let songAt = 0;
-async function song(i, go = true) {
-  const f = $('.sc'); if (!f) return; songAt = i; if (go) f.src = scUrl(i, 1);
-  document.querySelectorAll('[data-song]').forEach(b => b.setAttribute('aria-pressed', b.dataset.song == i));
-  try { await script('https://w.soundcloud.com/player/api.js'); const w = SC.Widget(f); w.unbind(SC.Widget.Events.FINISH); w.bind(SC.Widget.Events.FINISH, () => { if (f.isConnected) song((songAt + 1) % SONGS.length); }); } catch {}
+const SONGS = [['Love Will Never Cease', 2436133992], ['Your Fragrance (2)', 2437324158], ['My First Love', 2436664770], ['Until the Dawn', 2436672033], ['Echoes of You', 2436656316], ['Toward My Inner Dream (K-pop)', 2436163599], ['The Girl Who Makes My Heart Beat (K-pop)', 2436156540], ['Scent of You (K-pop)', 2436153090], ['My Dream Will Never Be Broken', 2438671644], ['Your Fragrance', 2437323825]];
+/* 열 곡을 플레이어 하나에 담는다: 곡마다 플레이어를 새로 열면 폰이 다음 곡 자동재생을 막는다 */
+const SC_URL = 'https://w.soundcloud.com/player/?url=https%3A%2F%2Fsoundcloud.com%2Fihtnlbes1wvp&visual=true&color=%239a8bff&hide_related=true&show_comments=false&show_reposts=false&start_track=9';
+let songAt = 0, scW = null, scIds = null, scWant = -1;
+const markSong = () => document.querySelectorAll('[data-song]').forEach(b => b.setAttribute('aria-pressed', b.dataset.song == songAt));
+function song(i) {
+  songAt = i; markSong();
+  const at = scIds ? scIds.indexOf(SONGS[i][1]) : -1;
+  if (at < 0) { scWant = i; return; }
+  scWant = -1; scW.skip(at);
+}
+async function songReady() {
+  const f = $('.sc'); if (!f) return; songAt = 0; scIds = null; scWant = -1;
+  try {
+    await script('https://w.soundcloud.com/player/api.js');
+    const w = scW = SC.Widget(f), E = SC.Widget.Events, live = () => f.isConnected && scW === w;
+    const ids = () => w.getSounds(l => { if (!live() || !l || !l.length) return; scIds = l.map(x => x.id); if (scWant >= 0) song(scWant); });
+    w.bind(E.READY, ids); ids();
+    w.bind(E.FINISH, () => { if (live()) song((songAt + 1) % SONGS.length); });
+    w.bind(E.PLAY, () => w.getCurrentSound(s => { const n = s ? SONGS.findIndex(x => x[1] === s.id) : -1; if (live() && n >= 0) { songAt = n; markSong(); } }));
+  } catch {}
 }
 const GAMES = [['iron-tide', 'IRON TIDE'], ['sky-drop-bombs', 'SKY DROP BOMBS']];   // 형님이 만든 게임. GamePix에서 열린다
 const card = v => `<li><a href="${url('d/' + v.id + '/')}" data-go="d/${v.id}/"><span class="pic">${img(v)}</span><b>${esc(name(v))}</b><small>${[v.y || '', kind(v)].filter(Boolean).join(' · ')}</small></a></li>`;
@@ -391,7 +405,7 @@ ${actors(v).length ? `<p class="meta">${T.with} ${actors(v).map(a => `<a href="$
   },
   new() { const l = (HP.news || []).map(i => byId[i]).filter(Boolean); return l.length ? `<div class="pad"><h1>${T.new}</h1><h2></h2>${grid(l)}</div>` : pages.dramas(); },
   privacy: () => `<div class="pad"><h1>${T.privacy}</h1>${T.priv.map(p => `<p class="say">${p}</p>`).join('')}</div>`,
-  music: () => `<div class="pad"><h1>${T.music}</h1><iframe class="sc" title="SoundCloud" allow="autoplay" src="${scUrl(0)}"></iframe><ol class="songs">${SONGS.map(([n], i) => `<li><button data-song="${i}" aria-pressed="${!i}"><i>${i + 1}</i><b>${esc(n)}</b>${icon}</button></li>`).join('')}</ol><p class="meta"><a href="https://soundcloud.com/ihtnlbes1wvp" target="_blank" rel="noopener">SoundCloud · 럭키세븐</a></p></div>`,
+  music: () => `<div class="pad"><h1>${T.music}</h1><iframe class="sc" title="SoundCloud" allow="autoplay" src="${SC_URL}"></iframe><ol class="songs">${SONGS.map(([n], i) => `<li><button data-song="${i}" aria-pressed="${!i}"><i>${i + 1}</i><b>${esc(n)}</b>${icon}</button></li>`).join('')}</ol><p class="meta"><a href="https://soundcloud.com/ihtnlbes1wvp" target="_blank" rel="noopener">SoundCloud · 럭키세븐</a></p></div>`,
   games: () => `<div class="pad"><h1>${T.game}</h1><ul class="games">${GAMES.map(([s, n], i) => `<li><a href="https://www.gamepix.com/play/${s}" target="_blank" rel="noopener"><img alt="" src="https://img.gamepix.com/games/${s}/cover/${s}.png?w=640&ar=16:10"><b>${n}</b><p>${T.games[i]}</p><span class="bt neon">${T.playgame}</span></a></li>`).join('')}</ul></div>`
 };
 let auto = false;
@@ -403,7 +417,7 @@ function show() {
   document.title = route.page === 'd' && byId[route.id] ? `${name(byId[route.id])} | HitPick` : 'HitPick';
   document.querySelectorAll('nav [data-go],.go2 a').forEach(a => a.toggleAttribute('aria-current', a.dataset.go === ({ stars: 'dramas', search: 'dramas', d: { video: 'videos', short: 'shorts' }[byId[route.id]?.kind] || 'dramas' }[route.page] || route.page) + '/'));
   const flow = route.page === 'd' && flows(byId[route.id]); $('#app').classList.toggle('flow', flow);
-  if (route.page === 'music') song(0, false);
+  if (route.page === 'music') songReady();
   if (flow) makeFeed(byId[route.id], auto);
   else if (route.page === 'd' && auto && !HP.preview && byId[route.id]) play(byId[route.id]);
   auto = true;                                                 // 주소로 바로 들어온 첫 화면만 재생 버튼을 보여준다
