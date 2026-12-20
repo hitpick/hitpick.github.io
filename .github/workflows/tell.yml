@@ -16,6 +16,7 @@ jobs:
           echo "pages $(jq '.urlList|length' b.json)" > told.txt
           for e in https://www.bing.com/indexnow https://searchadvisor.naver.com/indexnow https://yandex.com/indexnow https://search.seznam.cz/indexnow https://indexnow.yep.com/indexnow; do
             echo "$e $(curl -sS -m 60 -o /dev/null -w '%{http_code}' -X POST -H 'content-type: application/json; charset=utf-8' --data @b.json $e || echo fail)" >> told.txt; done
+          for f in picks-en picks-hi picks-id picks-ko rss-en rss-hi rss-id rss-ko; do echo "hub $f $(curl -sS -m 60 -o /dev/null -w '%{http_code}' -d hub.mode=publish --data-urlencode "hub.url=https://$H/$f.xml" https://pubsubhubbub.appspot.com/ || echo fail)" >> told.txt; done
           cat told.txt; rm b.json
           git config user.name hitpick; git config user.email hitpick@users.noreply.github.com
           git add told.txt && git commit -qm "told" && git pull -q --rebase && git push -q || true
