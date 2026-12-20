@@ -306,14 +306,14 @@ const tidy = t => { const m = han(t) && [...t.matchAll(/[【《]([^】》]+)[】
 const tidy2 = t => t.replace(/#[^\s#]+/g, '').replace(/[【\[（(][^】\]）)]{0,40}[】\]）)]/g, '').replace(/\b(FULL MOVIE|FULL EPISODES?|FULL|ENG ?SUB|MULTI ?SUB|K-?Drama|Korean Drama|Chinese ?Drama|C-?Drama|Short ?Drama|ReelShort|DramaBox|NetShort|FlexTV|StardustTV)\b\.?/gi, '').replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '').replace(/\s*[|｜]\s*(?=[|｜]|$)/g, '').replace(/\s+([!?.,])/g, '$1').replace(/\s{2,}/g, ' ').replace(/^[\s|｜:：\-–—.!,]+|[\s|｜:：\-–—,]+$/g, '').trim();
 function addMini(l) {
   const have = new Set(D.map(v => v.id)), names = new Set();
-  for (const [t, title, ch, cc, secs, b] of l) {
+  for (const [t, title, ch, cc, secs, b, up] of l) {
     const id = 'm-' + t, n = tidy(title) || title, k = n.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ''); if (have.has(id) || names.has(k) || b.includes(HERE)) continue; names.add(k);
-    const h = secs / 3600 | 0, m = secs % 3600 / 60 | 0, v = { id, v: [t], list: null, t, ko: n, title: n, label: n, cast: '', y: null, z: [], en: null, len: h ? `${h}h ${m}m` : `${m}m`, kind: 'mini', cc, ch, h: {}, b, g: KEYS.filter(x => x[1].test(title)).map(x => x[0]).join(' ') || 'drama', paint(el, o) { paint(el, o); } };
+    const h = secs / 3600 | 0, m = secs % 3600 / 60 | 0, v = { id, v: [t], list: null, t, ko: n, title: n, label: n, cast: '', y: null, z: [], en: null, len: h ? `${h}h ${m}m` : `${m}m`, kind: 'mini', cc, ch, up, h: {}, b, g: KEYS.filter(x => x[1].test(title)).map(x => x[0]).join(' ') || 'drama', paint(el, o) { paint(el, o); } };
     byId[id] = v; if (!hid.has(key(v))) D.push(v);
   }
 }
 let miniAt = null;
-const loadMini = () => miniAt ??= (async () => { const c = mem.get('mini2', null); if (c && Date.now() - c.at < 216e5) return; if (!HP.api) return; const r = await fetch(HP.api + '/mini'); if (!r.ok) throw 0; const l = await r.json(); mem.set('mini2', { at: Date.now(), l }); addMini(l); const one = route?.page === 'd' && mini(byId[route.id] || {}) && !player; if (one) auto = false; if (route?.page === 'dramas' || one || (route?.page === 'd' && !$('.watch, #feed'))) show(); })().catch(() => { miniAt = null; });
+const loadMini = () => miniAt ??= (async () => { const c = mem.get('mini3', null); if (c && Date.now() - c.at < 216e5) return; if (!HP.api) return; const r = await fetch(HP.api + '/mini'); if (!r.ok) throw 0; const l = await r.json(); mem.set('mini3', { at: Date.now(), l }); addMini(l); const one = route?.page === 'd' && mini(byId[route.id] || {}) && !player; if (one) auto = false; if (route?.page === 'dramas' || one || (route?.page === 'd' && !$('.watch, #feed'))) show(); })().catch(() => { miniAt = null; });
 
 // ---- 그림 ----
 const thumb = (v, small) => `https://i.ytimg.com/vi/${v.t}/${small ? 'mqdefault' : 'maxresdefault'}.jpg`;
@@ -366,7 +366,9 @@ async function api() { if (window.YT?.Player) return; const r = new Promise(ok =
 const watchUrl = (v, n = 0) => v.list ? `https://www.youtube.com/playlist?list=${v.list}` : `https://www.youtube.com/watch?v=${v.v[n]}`;
 // 크게 보기: 가로 영상을 옆으로 눕혀 폰 화면을 꽉 채운다. 버튼은 영상 밖 빈 줄에 둔다(재생기를 가리지 않는다)
 const phone = () => matchMedia('(pointer:coarse) and (max-width:1000px)').matches;
-let wideOn = phone() && matchMedia('(orientation:landscape)').matches;   // 처음에는 세운 그대로. 크게 보기를 눌러야 옆으로 눕는다
+const upright = v => !!v && (v.kind === 'short' || !!v.up), lying = () => matchMedia('(orientation:landscape)').matches;
+// 세로 영상은 처음부터 폰을 세운 채 꽉 채운다(tall). 축소하면 small. 가로 영상은 누르면 눕혀서 꽉 채운다(side)
+let fit = 'tall', opening = false;
 const small = '<svg class="i" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>', large = '<svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
 // 시간 줄: 유튜브 것은 두 번 눌러야 해서, 영상 밖에 한 번만 누르면 바로 가는 줄을 따로 둔다
 const line = '<div class="seek" role="slider" aria-label="0:00"><i>0:00</i><span class="ln"><u></u></span><i></i></div>';
@@ -391,25 +393,30 @@ document.addEventListener('pointerdown', e => {
 document.addEventListener('pointermove', e => { if (!pull) return; const f = spot(e); if (Math.abs(f - pull.last) > .005) { pull.last = f; pull.moved = true; tick(f); } });
 for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, () => { if (!pull) return; const p = pull; pull = null; if (p.moved && span()) jump(p.last); });
 const bar = more => `<div class="bar"><button data-size aria-label="${T.smaller}">${small}<span>${T.smaller}</span></button>${line}${more ? `<button data-after aria-label="${T.next}"><svg class="i" viewBox="0 0 24 24"><path d="M6 5l8 7-8 7zM18 5v14"/></svg><span>${T.after}</span></button>` : ''}</div>`;
-const size = () => { const e = $('.fp') || $('.box'), v = byId[route?.id]; e?.classList.toggle('big', !!player && wideOn && phone() && v?.kind !== 'short'); };
+const size = () => {
+  const e = $('.fp') || $('.box') || $('.mp'), v = byId[route?.id], up = upright(v), on = phone() && (!!player || opening), tall = on && up && fit === 'tall' && !feed;
+  $('#app').classList.toggle('fit', !!feed && phone() && fit !== 'small');
+  if (!e) return; e.classList.toggle('big', tall || (on && !up && fit === 'side')); e.classList.toggle('v', tall);
+};
+const setFit = f => { fit = f; size(); if (feed) { feed.el.scrollTop = feed.at * feed.el.clientHeight; feed.place(); } };
 /* 크게: 폰 화면 전체를 쓰고 옆으로 눕힌다. 안 되는 폰(아이폰 등)은 화면 안에서 영상만 눕힌다 */
 const full = async on => {
   if (!phone()) return;
   try {
     if (!on) { if (document.fullscreenElement) await document.exitFullscreen(); return; }
-    await ($('.fp') || $('.box')).requestFullscreen({ navigationUI: 'hide' }); await screen.orientation.lock('landscape');
+    const e = $('.fp') || $('.box') || $('.mp'); await e.requestFullscreen({ navigationUI: 'hide' }); await screen.orientation.lock(e.classList.contains('v') ? 'portrait' : 'landscape');
   } catch {}
 };
-document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && phone()) { wideOn = false; size(); } });
-matchMedia('(orientation:landscape)').addEventListener('change', e => { wideOn = e.matches; size(); });   // 폰을 옆으로 돌리면 저절로 크게, 세우면 원래대로
-const grow = () => phone() ? `<button class="bt on" data-size>${T.bigger}</button>` : '';
-function stop() { judge(); clearInterval(timer); feed?.ro.disconnect(); feed = null; try { player?.destroy(); } catch {} player = null; }
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && phone() && fit === 'side') setFit('tall'); });
+matchMedia('(orientation:landscape)').addEventListener('change', e => { if (!upright(byId[route?.id])) setFit(e.matches ? 'side' : 'tall'); else size(); });   // 폰을 옆으로 돌리면 저절로 크게, 세우면 원래대로
+const grow = v => phone() ? `<button class="bt on" data-size>${upright(v) ? T.tallfit : T.sidefit}</button>` : '';
+function stop() { opening = false; judge(); clearInterval(timer); feed?.ro.disconnect(); feed = null; try { player?.destroy(); } catch {} player = null; }
 async function play(v, n = 0) {
-  const box = $('.box'); if (!box) return; stop(); watch(v);
-  const seen = mem.get('seen', []).filter(x => x !== v.id); mem.set('seen', [v.id, ...seen].slice(0, 40));
-  box.classList.remove('big'); box.innerHTML = '<div></div>' + bar(); document.querySelectorAll('[data-part]').forEach(b => b.setAttribute('aria-pressed', b.dataset.part == n)); const pl = $('.parts'), pb = pl?.children[n]; if (pb) pl.scrollLeft = pb.offsetLeft - pl.clientWidth / 3;
+  const box = $('.box'); if (!box) return; stop(); watch(v); if (fit !== 'side') fit = phone() && lying() && !upright(v) ? 'side' : 'tall'; opening = true;
+  saw(v);
+  box.classList.remove('big'); box.innerHTML = '<div></div>' + bar(); document.querySelectorAll('[data-part]').forEach(b => b.setAttribute('aria-pressed', b.dataset.part == n)); const pl = $('.parts'), pb = pl?.children[n]; if (pb) pl.scrollLeft = pb.offsetLeft - pl.clientWidth / 3; size();
   const at = mem.get('at_' + v.id, null);
-  const fail = e => { stop(); box.classList.remove('big'); if (route.id !== v.id) return; if ([100, 101, 150].includes(e?.data)) { bad.add(v.id); mem.set('bad', [...bad]); if (first) tell(v, e.data); } box.innerHTML = `<div class="fail"><strong>${T.fail}</strong><button class="bt on" data-next>${T.next}</button><a class="bt" target="_blank" rel="noopener" href="${watchUrl(v, n)}">${T.yt}</a></div>`; };
+  const fail = e => { stop(); opening = false; box.classList.remove('big', 'v'); if (route.id !== v.id) return; if ([100, 101, 150].includes(e?.data)) { bad.add(v.id); mem.set('bad', [...bad]); if (first) tell(v, e.data); } box.innerHTML = `<div class="fail"><strong>${T.fail}</strong><button class="bt on" data-next>${T.next}</button><a class="bt" target="_blank" rel="noopener" href="${watchUrl(v, n)}">${T.yt}</a></div>`; };
   const first = !n && !at?.n;                                  // 대표 영상만 기록한다
   const vars = { autoplay: 1, playsinline: 1, fs: phone() ? 0 : 1, rel: 0, hl: lang, cc_lang_pref: lang, origin: location.origin };
   if (v.list) Object.assign(vars, { listType: 'playlist', list: v.list, ...(v.v.length && !at?.n ? {} : { index: at?.n || 0 }) });
@@ -441,7 +448,7 @@ const shuffle = a => { a = [...a]; for (let i = a.length; i-- > 1;) { const j = 
 const slide = v => { const saved = mem.get('save', []).includes(v.id);
   return `<section class="sl ${v.kind === 'short' ? 'up' : 'wide'}"><div class="st"><div class="fb"><img alt="" loading="lazy" src="${thumb(v)}" onload="${tall}" onerror="this.onload=this.onerror=null;this.src='${thumb(v, 1)}'"><button class="go" data-play aria-label="${T.play}">${icon}</button></div></div>${line}
 <div class="in"><div><h1>${esc(name(v))}</h1>${v.h[lang] ? `<p class="say">${esc(v.h[lang])}</p>` : ''}<p class="meta">${[clip(v) ? '' : v.y, len(v), esc(v.ch)].filter(Boolean).join(' · ')}</p></div>${subBtn()}</div>
-<div class="side"><button data-save aria-pressed="${saved}"><svg class="i" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4.500L6 21z"/></svg><span>${saved ? T.saved : T.save}</span></button><button data-share><svg class="i" viewBox="0 0 24 24"><path d="M4 12v7h16v-7M12 15V3M8 7l4-4 4 4"/></svg><span>${T.share}</span></button><a target="_blank" rel="noopener" href="${watchUrl(v)}"><svg class="i" viewBox="0 0 24 24"><rect x="2.500" y="5" width="19" height="14" rx="4"/><path d="M10 9v6l5-3z"/></svg><span>YouTube</span></a>${v.kind === 'short' || !phone() ? '' : `<button data-size>${large}<span>${T.bigger}</span></button>`}</div></section>`; };
+<div class="side"><button data-save aria-pressed="${saved}"><svg class="i" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4.500L6 21z"/></svg><span>${saved ? T.saved : T.save}</span></button><button data-share><svg class="i" viewBox="0 0 24 24"><path d="M4 12v7h16v-7M12 15V3M8 7l4-4 4 4"/></svg><span>${T.share}</span></button><a target="_blank" rel="noopener" href="${watchUrl(v)}"><svg class="i" viewBox="0 0 24 24"><rect x="2.500" y="5" width="19" height="14" rx="4"/><path d="M10 9v6l5-3z"/></svg><span>YouTube</span></a>${!phone() || v.kind !== 'short' ? '' : `<button data-after class="nx"><svg class="i" viewBox="0 0 24 24"><path d="M5 8l7 7 7-7M5 18h14"/></svg><span>${T.after}</span></button>`}${!phone() ? '' : v.kind === 'short' ? `<button data-size class="sz">${small}${large}<span class="s1">${T.smaller}</span><span class="s2">${T.bigger}</span></button>` : `<button data-size>${large}<span>${T.sidefit}</span></button>`}</div></section>`; };
 function makeFeed(v, begin) {
   const el = $('#feed'), pool = () => list(clip(v) ? v.kind : 'drama').filter(x => flows(x) && !bad.has(x.id)), items = [];
   const add = l => { items.push(...l); el.insertAdjacentHTML('beforeend', l.map(slide).join('')); };
@@ -453,7 +460,7 @@ function makeFeed(v, begin) {
   const next = () => el.children[me.at + 2]?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
   const load = async () => {
     const x = items[me.at], s = mem.get('at_' + x.id, null), o = { videoId: x.v[0], startSeconds: Math.floor(s?.s || 0) };
-    clearInterval(timer); watch(x); mem.set('seen', [x.id, ...mem.get('seen', []).filter(i => i !== x.id)].slice(0, 40)); place(); holder.hidden = false;
+    clearInterval(timer); watch(x); saw(x); place(); holder.hidden = false;
     if (p) return ready && p.loadVideoById(o);
     holder.innerHTML = '<div></div>' + (v.kind === 'short' ? '' : bar(1)); p = {};
     try { await api(); } catch { p = null; holder.hidden = true; return toast(T.neterr); }
@@ -475,35 +482,83 @@ function makeFeed(v, begin) {
     if (begin) load();
   };
   el.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(settle, 110); }, { passive: true });
-  me.play = () => { begin = true; load(); }; me.next = next;
+  me.play = () => { begin = true; load(); }; me.next = next; me.place = place;
   me.ro = new ResizeObserver(() => { if (me.at < 0) return; el.scrollTop = me.at * el.clientHeight; place(); }); me.ro.observe(el);
-  feed = me; add([v]); more(); settle(); el.focus({ preventScroll: true });
+  feed = me; size(); add([v]); more(); settle(); el.focus({ preventScroll: true });
 }
 
 // ---- 화면 ----
-// 형님이 만든 노래. 사운드클라우드 공식 재생기로 튼다. 한 곡이 끝나면 다음 곡으로 넘어간다
+// 음악. 유명한 노래는 유튜브 공식 영상, 형님 노래는 사운드클라우드 공식 재생기로 튼다. 한 곡이 끝나면 다음 곡으로 넘어간다
 const SONGS = [['Love Will Never Cease', 2436133992], ['Your Fragrance (2)', 2437324158], ['My First Love', 2436664770], ['Until the Dawn', 2436672033], ['Echoes of You', 2436656316], ['Toward My Inner Dream (K-pop)', 2436163599], ['The Girl Who Makes My Heart Beat (K-pop)', 2436156540], ['Scent of You (K-pop)', 2436153090], ['My Dream Will Never Be Broken', 2438671644], ['Your Fragrance', 2437323825]];
 /* 열 곡을 플레이어 하나에 담는다: 곡마다 플레이어를 새로 열면 폰이 다음 곡 자동재생을 막는다 */
 const SC_URL = 'https://w.soundcloud.com/player/?url=https%3A%2F%2Fsoundcloud.com%2Fihtnlbes1wvp&visual=true&color=%239a8bff&hide_related=true&show_comments=false&show_reposts=false&start_track=9';
-let songAt = 0, scW = null, scIds = null, scWant = -1;
-const markSong = () => document.querySelectorAll('[data-song]').forEach(b => b.setAttribute('aria-pressed', b.dataset.song == songAt));
-function song(i) {
-  songAt = i; markSong();
-  const at = scIds ? scIds.indexOf(SONGS[i][1]) : -1;
-  if (at < 0) { scWant = i; return; }
-  scWant = -1; scW.skip(at);
+// 곡 한 줄: [번호, 제목, 가수, AI 노래면 1, 영상이면 1]. 번호가 숫자면 형님 노래(사운드클라우드)
+const OURS = SONGS.map(([n, i]) => [i, n, 'Choi Seven', 1, 0]), mine1 = r => typeof r[0] === 'number';
+const SING = ['so', 'en', 'ko', 'in', 'cn'], SINGN = { so: 'Sohyang', en: 'English', ko: '한국', in: 'India', cn: '中国' };
+let songs = null, songsAt = null, mz = mem.get('mz', { k: 'v', v: 'so', a: 'en' }), mq = [], mi = -1, myt = null, mytOk = false, scW = null, scIds = null, scWant = 0, songOn = 0;
+const loadSongs = () => songsAt ??= fetch(HP.base + 'music.json').then(r => { if (!r.ok) throw 0; return r.json(); }).then(d => { songs = d; }).catch(e => { songsAt = null; throw e; });
+const tune = r => ({ id: 'y-' + r[0], t: r[0], kind: 'song' });
+// 형님 노래는 20위 안에 한 곡 걸러 하나씩 들어간다
+const singList = () => { if (!songs) return []; const l = (songs[mz.k][mz[mz.k]] || []).filter(r => !bad.has('y-' + r[0]) && !hid.has(key(tune(r))) && !r[5]?.includes(HERE)); return mz.k === 'a' && /en|ko/.test(mz.a) ? [...OURS.flatMap((o, i) => [o, l[i]]).filter(Boolean), ...l.slice(OURS.length)] : l; };
+const kept = r => mem.get('msave', []).some(x => x[0] === r[0]), mark2 = '<svg class="i" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4.500L6 21z"/></svg>';
+const keepBtn = (i, on) => `<button class="kp" data-keep="${i}" aria-pressed="${on}" aria-label="${T.save}">${mark2}</button>`;
+const songPic = r => mine1(r) ? `${HP.base}icon-512.png` : `https://i.ytimg.com/vi/${r[0]}/hqdefault.jpg`;
+const songRow = (r, i) => `<li><button class="tn" data-tune="${i}" aria-pressed="false"><span class="pic"><img alt="" loading="lazy" src="${songPic(r)}"></span><span><b>${r[3] ? '<em>AI</em>' : ''}${esc(r[1])}</b><small>${esc(r[2])}</small></span></button>${keepBtn(i, kept(r))}</li>`;
+const songBox = () => `<div class="mpw"><div class="mp" data-on=""><div class="my"><div></div></div>${bar()}<iframe class="sc" title="SoundCloud" allow="autoplay" src="${SC_URL}"></iframe><button class="go" data-tune="0" aria-label="${T.play}">${icon}</button></div><div class="mr"><b></b><button class="bt" data-nextsong>${T.after}</button>${phone() ? `<button class="bt on" data-size>${T.sidefit}</button>` : ''}</div></div>`;
+const songUl = (l, wide) => `<ol class="${wide ? 'mv' : 'ms'}">${l.map(songRow).join('')}</ol>`;
+function musicIn(l) {                                          // 목록을 새로 걸 때: 틀고 있던 곡은 그대로 두고 표시만 다시
+  const cur = mq[mi]; mq = l; mi = cur ? l.findIndex(x => x[0] === cur[0]) : -1; markSong();
+  const b = $('.mp'); if (b && !b.dataset.on && l[0]) b.style.backgroundImage = `url("${songPic(l[0])}")`;
 }
+const markSong = () => document.querySelectorAll('.tn').forEach(b => b.setAttribute('aria-pressed', b.dataset.tune == mi));
+const songEnd = () => { clearInterval(timer); songOn++; try { myt?.destroy(); } catch {} myt = null; mytOk = false; scW = null; scIds = null; mi = -1; };
+const nextSong = () => { if (mq.length) song((mi + 1) % mq.length); };
+async function song(i) {
+  const r = mq[i], b = $('.mp'), my = ++songOn; if (!r || !b) return; mi = i; markSong(); $('.mpw').classList.add('go1'); $('.mr b').textContent = r[1]; $('.mr').classList.toggle('sc1', mine1(r)); clearInterval(timer); const live = () => my === songOn && b.isConnected;
+  mem.set('mseen', [r, ...mem.get('mseen', []).filter(x => x[0] !== r[0])].slice(0, 100));
+  if (mine1(r)) { b.dataset.on = 'sc'; try { myt?.pauseVideo?.(); } catch {} scWant = r[0]; return scGo(); }
+  b.dataset.on = 'yt'; scWant = 0; try { scW?.pause(); } catch {}
+  if (myt) { if (mytOk) myt.loadVideoById(r[0]); return; }
+  try { await api(); } catch { return toast(T.neterr); }
+  if (!live()) return;
+  const now = () => mq[mi];
+  player = myt = new YT.Player(b.querySelector('.my>div'), { width: '100%', height: '100%', videoId: r[0], playerVars: { autoplay: 1, playsinline: 1, fs: 1, rel: 0, hl: lang, origin: location.origin }, events: {
+    onReady: () => { mytOk = true; const n = now(); if (n && !mine1(n) && n[0] !== r[0]) myt.loadVideoById(n[0]); },
+    onStateChange: e => { clearInterval(timer); if (e.data === 1) timer = setInterval(() => { const n = now(); if (n && !mine1(n) && myt.getCurrentTime() > 3) tell(tune(n), 0); }, 4000); if (e.data === 0) nextSong(); },
+    onError: e => { const n = now(); if (!n || mine1(n)) return; if ([100, 101, 150].includes(e.data)) { const v = tune(n); bad.add(v.id); mem.set('bad', [...bad]); tell(v, e.data); } nextSong(); },
+    onAutoplayBlocked: () => { myt.mute(); myt.playVideo(); }
+  } });
+}
+const scGo = () => { if (!scWant || !scIds) return; const at = scIds.indexOf(scWant); if (at >= 0) scW.skip(at); };
 async function songReady() {
-  const f = $('.sc'); if (!f) return; songAt = 0; scIds = null; scWant = -1;
+  const f = $('.sc'); if (!f || HP.preview) return;
   try {
     await script('https://w.soundcloud.com/player/api.js');
     const w = scW = SC.Widget(f), E = SC.Widget.Events, live = () => f.isConnected && scW === w;
-    const ids = () => w.getSounds(l => { if (!live() || !l || !l.length) return; scIds = l.map(x => x.id); if (scWant >= 0) song(scWant); });
+    const ids = () => w.getSounds(l => { if (!live() || !l?.length) return; scIds = l.map(x => x.id); scGo(); });
     w.bind(E.READY, ids); ids();
-    w.bind(E.FINISH, () => { if (live()) song((songAt + 1) % SONGS.length); });
-    w.bind(E.PLAY, () => w.getCurrentSound(s => { const n = s ? SONGS.findIndex(x => x[1] === s.id) : -1; if (live() && n >= 0) { songAt = n; markSong(); played('song~' + s.id); } }));
+    w.bind(E.FINISH, () => { if (live() && scWant) nextSong(); });
+    w.bind(E.PLAY, () => w.getCurrentSound(s => { if (!live() || !s) return; if (!scWant) return w.pause(); if (s.id !== scWant) return; played('song~' + s.id); }));
   } catch {}
 }
+const musicTabs = () => `<div class="two"><button data-mk="v" aria-pressed="${mz.k === 'v'}">${T.mv}</button><button data-mk="a" aria-pressed="${mz.k === 'a'}">${T.ma}</button></div><div class="five">${SING.slice(mz.k === 'a' ? 1 : 0).map(c => `<button data-mt="${c}" aria-pressed="${mz[mz.k] === c}">${SINGN[c]}</button>`).join('')}</div>`;
+function musicDraw() {
+  const b = $('#mus'); if (!b) return; const l = singList();
+  b.innerHTML = musicTabs() + (songs ? songUl(l, mz.k === 'v') : '<p class="meta">…</p>'); musicIn(l);
+  if (!songs) loadSongs().then(() => route.page === 'music' && musicDraw(), () => { const m = b.querySelector('.meta'); if (m) m.textContent = T.neterr; });
+}
+// ---- 최근 본 방과 내 방 ----
+const ROOMS = ['drama', 'mini', 'video', 'short', 'music'], sortOf = v => clip(v) || mini(v) ? v.kind : 'drama';
+let rm = mem.get('rm', { r: 'seen', k: 'drama' });
+const roomCard = v => card(v).replace('</li>', `<button class="kp" data-save="${v.id}" aria-pressed="${mem.get('save', []).includes(v.id)}" aria-label="${T.save}">${mark2}</button></li>`);
+function roomDraw() {
+  const b = $('#room'); if (!b) return; const ids = mem.get(rm.r, []), of = k => k === 'music' ? mem.get(rm.r === 'seen' ? 'mseen' : 'msave', []) : ids.map(i => byId[i]).filter(v => v && sortOf(v) === k), l = of(rm.k), music = rm.k === 'music';
+  const none = `<p class="hook">${rm.r === 'seen' ? T.noseen : T.empty}</p>`;
+  songEnd(); b.innerHTML = `<div class="two"><button data-rr="seen" aria-pressed="${rm.r === 'seen'}">${T.recent}</button><button data-rr="save" aria-pressed="${rm.r === 'save'}">${T.my}</button></div><div class="five">${ROOMS.map(k => `<button data-rk="${k}" aria-pressed="${k === rm.k}">${T[k]}</button>`).join('')}</div>${!l.length ? none : music ? songBox() + songUl(l) : `<ul class="grid${rm.k === 'short' ? ' tall' : ''}">${l.map(roomCard).join('')}</ul>`}`;
+  if (music && l.length) { musicIn([...l]); songReady(); }
+}
+// 최근 본 것은 종류마다 100개까지 남긴다
+const saw = v => { const k = sortOf(v); let n = 0; mem.set('seen', [v.id, ...mem.get('seen', []).filter(x => x !== v.id)].filter(i => { const x = byId[i]; return !x || sortOf(x) !== k || ++n <= 100; }).slice(0, 600)); };
 const GAMES = [['iron-tide', 'IRON TIDE'], ['sky-drop-bombs', 'SKY DROP BOMBS']];   // 형님이 만든 게임. GamePix에서 열린다
 const card = v => `<li><a href="${url('d/' + v.id + '/')}" data-go="d/${v.id}/"><span class="pic">${img(v)}</span><b>${esc(name(v))}</b><small>${(mini(v) ? [v.len, esc(v.ch.trim())] : [v.y || '', kind(v)]).filter(Boolean).join(' · ')}</small></a></li>`;
 const grid = l => `<ul class="grid${l.length && l.every(v => v.kind === 'short') ? ' tall' : ''}">${l.map(card).join('')}</ul>`;
@@ -523,15 +578,15 @@ const stars = () => famed(people()).map(a => a[0]);
 const subBtn = () => HP.api ? `<button class="bt ${mem.get('sub', 0) ? '' : 'neon'}" data-sub>${mem.get('sub', 0) ? T.subscribed : T.subscribe}</button>` : '';
 const pages = {
   d(id) {
-    const v = byId[id]; if (!v) return id?.startsWith('m-') && miniAt && !mem.get('mini2', null) ? '<div class="pad"></div>' : pages.dramas();
+    const v = byId[id]; if (!v) return id?.startsWith('m-') && miniAt && !mem.get('mini3', null) ? '<div class="pad"></div>' : pages.dramas();
     if (flows(v)) return '<div id="feed" tabindex="0"></div>';
     const saved = mem.get('save', []).includes(id), poster = HP.preview ? `<img alt="" src="${art(v)}">` : `<img alt="" src="${thumb(v, 1)}">`;
     const start = HP.preview ? `<a class="go" target="_blank" rel="noopener" href="${watchUrl(v)}">${icon}<span>${T.noplay}</span></a>` : `<button class="go" data-play aria-label="${T.play}">${icon}</button>`;
-    return `<article class="watch"><div class="box${v.kind === 'short' ? ' tall' : ''}">${poster}${start}</div>${HP.preview ? '' : line}<div class="pad"><h1>${esc(name(v))}</h1>${v.h[lang] ? `<p class="hook">${esc(v.h[lang])}</p>` : ''}
+    return `<article class="watch"><div class="box${upright(v) ? ' tall' : ''}">${poster}${start}</div>${HP.preview ? '' : line}<div class="pad"><h1>${esc(name(v))}</h1>${v.h[lang] ? `<p class="hook">${esc(v.h[lang])}</p>` : ''}
 <p class="meta">${[lang === 'ko' ? v.title : v.ko, v.y, len(v), kind(v), [T.kr, T.sub, T.sub2, T.dub][v.en]].filter((x, i, a) => x && x !== name(v)).map(esc).join(' · ')}</p>
 ${actors(v).length ? `<p class="meta">${T.with} ${actors(v).map(a => `<a href="${url('stars/' + slug(a) + '/')}" data-go="stars/${slug(a)}/">${esc(a)}</a>`).join(', ')}</p>` : ''}
 <p class="meta">YouTube · ${esc(v.ch)}</p>
-<div class="act">${grow()}${subBtn()}${!HP.preview && v.v.length > 1 && v.v.length < 8 ? v.v.map((_, i) => `<button class="bt" data-part="${i}" aria-pressed="false">${T.part} ${i + 1}${lang === 'ko' ? '부' : ''}</button>`).join('') : ''}<button class="bt" data-save aria-pressed="${saved}">${saved ? T.saved : T.save}</button><button class="bt" data-share>${T.share}</button><a class="bt" target="_blank" rel="noopener" href="${watchUrl(v)}">${T.yt}</a></div>${!HP.preview && v.v.length > 7 ? `<div class="row parts">${v.v.map((_, i) => `<button class="bt" data-part="${i}" aria-pressed="false">${T.part} ${i + 1}${lang === 'ko' ? '부' : ''}</button>`).join('')}</div>` : ''}
+<div class="act">${grow(v)}${subBtn()}${!HP.preview && v.v.length > 1 && v.v.length < 8 ? v.v.map((_, i) => `<button class="bt" data-part="${i}" aria-pressed="false">${T.part} ${i + 1}${lang === 'ko' ? '부' : ''}</button>`).join('') : ''}<button class="bt" data-save aria-pressed="${saved}">${saved ? T.saved : T.save}</button><button class="bt" data-share>${T.share}</button><a class="bt" target="_blank" rel="noopener" href="${watchUrl(v)}">${T.yt}</a></div>${!HP.preview && v.v.length > 7 ? `<div class="row parts">${v.v.map((_, i) => `<button class="bt" data-part="${i}" aria-pressed="false">${T.part} ${i + 1}${lang === 'ko' ? '부' : ''}</button>`).join('')}</div>` : ''}
 <h2>${T.more}</h2>${grid(near(v).slice(0, 12))}</div></article>`;
   },
   dramas(at) {
@@ -548,25 +603,25 @@ ${actors(v).length ? `<p class="meta">${T.with} ${actors(v).map(a => `<a href="$
   },
   search: () => pages.dramas(),
   my() {
-    const of = k => mem.get(k, []).map(i => byId[i]).filter(Boolean), s = of('save'), r = of('seen');
-    return `<div class="pad"><h1>${T.my}</h1>${HP.api ? `<div class="act">${subBtn()}</div>` : '<h2></h2>'}${s.length ? grid(s) : `<p class="meta">${T.empty}</p>`}${r.length ? `<h2>${T.recent}</h2>${grid(r)}` : ''}<h2>${T.about}</h2><p class="meta">${T.abouttext}</p><p class="meta"><a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube Terms</a> &nbsp; <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy</a>${HP.api ? ` &nbsp; <a href="${url('privacy/')}" data-go="privacy/">${T.privacy}</a>` : ''}</p></div>`;
+    return `<div class="pad"><h1 hidden>${T.my}</h1><div id="room"></div>${HP.api ? `<div class="act">${subBtn()}</div>` : ''}<h2>${T.about}</h2><p class="meta">${T.abouttext}</p><p class="meta"><a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube Terms</a> &nbsp; <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy</a>${HP.api ? ` &nbsp; <a href="${url('privacy/')}" data-go="privacy/">${T.privacy}</a>` : ''}</p></div>`;
   },
   new() { const l = (HP.news || []).map(i => byId[i]).filter(Boolean); return l.length ? `<div class="pad"><h1>${T.new}</h1><h2></h2>${grid(l)}</div>` : pages.dramas(); },
   privacy: () => `<div class="pad"><h1>${T.privacy}</h1>${T.priv.map(p => `<p class="say">${p}</p>`).join('')}</div>`,
-  music: () => `<div class="pad"><h1>${T.music}</h1><iframe class="sc" title="SoundCloud" allow="autoplay" src="${SC_URL}"></iframe><ol class="songs">${SONGS.map(([n], i) => `<li><button data-song="${i}" aria-pressed="${!i}"><i>${i + 1}</i><b>${esc(n)}</b>${icon}</button></li>`).join('')}</ol><p class="meta"><a href="https://soundcloud.com/ihtnlbes1wvp" target="_blank" rel="noopener">SoundCloud · 럭키세븐</a></p></div>`,
+  music: () => `<div class="pad"><h1 hidden>${T.music}</h1>${songBox()}<div id="mus"></div></div>`,
   games: () => `<div class="pad"><h1>${T.game}</h1><ul class="games">${GAMES.map(([s, n], i) => `<li><a data-game="${s}" href="https://www.gamepix.com/play/${s}" target="_blank" rel="noopener"><img alt="" src="https://img.gamepix.com/games/${s}/cover/${s}.png?w=640&ar=16:10"><b>${n}</b><p>${T.games[i]}</p><span class="bt neon">${T.playgame}</span></a></li>`).join('')}</ul></div>`
 };
 let auto = false;
 const TRY = /[?&]big/.test(location.search);   // 시험 화면: 주소 끝에 ?big. 첫 화면은 그대로 둔다
 function show() {
-  stop(); route = read(); if (!pages[route.page] && route.page !== 'home') route = { page: 'home' };
+  stop(); songEnd(); fit = 'tall'; $('#app').classList.remove('fit'); route = read(); if (!pages[route.page] && route.page !== 'home') route = { page: 'home' };
   const home = route.page === 'home', view = $('#view');
   $('#board').hidden = !home; view.hidden = home;
   if (home) { view.innerHTML = ''; if (!board) start(); } else { view.innerHTML = pages[route.page](route.id); view.scrollTop = 0; }
   if (auto || HP.preview) document.title = route.page === 'd' && byId[route.id] ? `${name(byId[route.id])} | HitPick` : 'HitPick';
   document.querySelectorAll('nav [data-go],.go2 a').forEach(a => a.toggleAttribute('aria-current', a.dataset.go === ({ stars: 'dramas', search: 'dramas', d: { video: 'videos', short: 'shorts' }[byId[route.id]?.kind] || 'dramas' }[route.page] || route.page) + '/'));
   const flow = route.page === 'd' && flows(byId[route.id]); $('#app').classList.toggle('flow', flow);
-  if (route.page === 'music') songReady();
+  if (route.page === 'music') { musicDraw(); songReady(); }
+  if (route.page === 'my') roomDraw();
   if (flow) makeFeed(byId[route.id], auto);
   else if (route.page === 'd' && auto && !HP.preview && byId[route.id]) play(byId[route.id]);
   auto = true;                                                 // 주소로 바로 들어온 첫 화면만 재생 버튼을 보여준다
@@ -587,7 +642,7 @@ function setup() {
   T = HP.ui[lang]; document.documentElement.lang = lang;
   for (const v of HP.data) Object.assign(v, { paint(el, b) { paint(el, b); } });
   for (const v of HP.data) { byId[v.id] = v; v.title ||= v.ko; v.label = name(v); }
-  D = HP.data.filter(v => !hid.has(key(v)) && !v.b?.includes(HERE)); if (HP.one) addMini(HP.one); const c = mem.get('mini2', null); if (c) addMini(c.l); loadMini();
+  D = HP.data.filter(v => !hid.has(key(v)) && !v.b?.includes(HERE)); if (HP.one) addMini(HP.one); const c = mem.get('mini3', null); if (c) addMini(c.l); loadMini();
   for (const e of document.querySelectorAll('[data-t]')) e.textContent = T[e.dataset.t];
   for (const e of document.querySelectorAll('[data-l]')) e.setAttribute('aria-label', T[e.dataset.l]);
   for (const a of document.querySelectorAll('#app [data-go]')) a.href = url(a.dataset.go);
@@ -636,9 +691,18 @@ document.addEventListener('click', async e => {
   const cb = e.target.closest('[data-cc]'); if (cb) return pickCc(cb.dataset.cc);
   if (e.target.closest('[data-play]')) return feed ? feed.play() : play(v);
   const gm = e.target.closest('[data-game]'); if (gm) played('game~' + gm.dataset.game);
-  const so = e.target.closest('[data-song]'); if (so) return song(+so.dataset.song);
+  if (e.target.closest('[data-nextsong]')) return nextSong();
+  const tn = e.target.closest('[data-tune]'); if (tn) return song(+tn.dataset.tune);
+  const kp = e.target.closest('[data-keep]'); if (kp) { const r = mq[+kp.dataset.keep], on = !kept(r); mem.set('msave', on ? [r, ...mem.get('msave', [])] : mem.get('msave', []).filter(x => x[0] !== r[0])); kp.setAttribute('aria-pressed', on); return toast(on ? T.saved : T.unsaved); }
+  const mk = e.target.closest('[data-mk],[data-mt]'); if (mk) { if (mk.dataset.mk) mz.k = mk.dataset.mk; else mz[mz.k] = mk.dataset.mt; mem.set('mz', mz); return musicDraw(); }
+  const rr = e.target.closest('[data-rr],[data-rk]'); if (rr) { if (rr.dataset.rr) rm.r = rr.dataset.rr; else rm.k = rr.dataset.rk; mem.set('rm', rm); return roomDraw(); }
+  const rs = e.target.closest('.kp[data-save]'); if (rs) { const id = rs.dataset.save, l = mem.get('save', []), on = !l.includes(id); mem.set('save', on ? [id, ...l] : l.filter(x => x !== id)); if (on) feel(byId[id], 2); rs.setAttribute('aria-pressed', on); return toast(on ? T.saved : T.unsaved); }
   if (e.target.closest('[data-after]')) return feed?.next();
-  if (e.target.closest('[data-size]')) { if (!player) { wideOn = true; feed ? feed.play() : play(v); return full(true); } wideOn = !$('.big'); size(); return full(wideOn); }
+  if (e.target.closest('[data-size]')) {
+    const up = upright(v); if (!player) { if (route.page === 'music' || route.page === 'my') return; fit = up ? 'tall' : 'side'; feed ? feed.play() : play(v); return up ? 0 : full(true); }
+    if (up) { const go1 = feed ? fit === 'small' : !$('.big'); setFit(go1 ? 'tall' : 'small'); return full(go1 && !feed); }
+    const go1 = !$('.big'); setFit(go1 ? 'side' : 'tall'); return full(go1);
+  }
   if (e.target.closest('[data-next]')) return go('d/' + near(v)[0].id + '/');
   const p = e.target.closest('[data-part]'); if (p) return play(v, +p.dataset.part);
   const s = e.target.closest('[data-save]');
