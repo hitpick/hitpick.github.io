@@ -313,7 +313,7 @@ function addMini(l) {
   }
 }
 let miniAt = null;
-const loadMini = () => miniAt ??= (async () => { const c = mem.get('mini3', null); if (c && Date.now() - c.at < 216e5) return; if (!HP.api) return; const r = await fetch(HP.api + '/mini'); if (!r.ok) throw 0; const l = await r.json(); mem.set('mini3', { at: Date.now(), l }); addMini(l); const one = route?.page === 'd' && mini(byId[route.id] || {}) && !player; if (one) auto = false; if (route?.page === 'dramas' || one || (route?.page === 'd' && !$('.watch, #feed'))) show(); })().catch(() => { miniAt = null; });
+const loadMini = () => miniAt ??= (async () => { const c = mem.get('mini3', null); if (c && Date.now() - c.at < 216e5) return; if (!HP.api) return; const r = await fetch(HP.base + 'mini.json'); if (!r.ok) throw 0; const l = await r.json(); mem.set('mini3', { at: Date.now(), l }); addMini(l); const one = route?.page === 'd' && mini(byId[route.id] || {}) && !player; if (one) auto = false; if (route?.page === 'dramas' || one || (route?.page === 'd' && !$('.watch, #feed'))) show(); })().catch(() => { miniAt = null; });
 
 // ---- 그림 ----
 const thumb = (v, small) => `https://i.ytimg.com/vi/${v.t}/${small ? 'mqdefault' : 'maxresdefault'}.jpg`;
