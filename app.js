@@ -549,7 +549,7 @@ function show() {
   const home = route.page === 'home', view = $('#view');
   $('#board').hidden = !home; view.hidden = home;
   if (home) { view.innerHTML = ''; if (!board) start(); } else { view.innerHTML = pages[route.page](route.id); view.scrollTop = 0; }
-  document.title = route.page === 'd' && byId[route.id] ? `${name(byId[route.id])} | HitPick` : 'HitPick';
+  if (auto || HP.preview) document.title = route.page === 'd' && byId[route.id] ? `${name(byId[route.id])} | HitPick` : 'HitPick';
   document.querySelectorAll('nav [data-go],.go2 a').forEach(a => a.toggleAttribute('aria-current', a.dataset.go === ({ stars: 'dramas', search: 'dramas', d: { video: 'videos', short: 'shorts' }[byId[route.id]?.kind] || 'dramas' }[route.page] || route.page) + '/'));
   const flow = route.page === 'd' && flows(byId[route.id]); $('#app').classList.toggle('flow', flow);
   if (route.page === 'music') songReady();
