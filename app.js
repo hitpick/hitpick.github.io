@@ -72,7 +72,7 @@ const MAX = 12, TAP = 10, SWIPE = 24;                      // 한 번에 최대 
 const mod = (a, n) => ((a % n) + n) % n;
 const still = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 
-function makeBoard(root, { feeds, names, pos = {}, onOpen, onRoom, onRest = () => {}, big = false }) {
+function makeBoard(root, { feeds, names, pos = {}, onOpen, onRoom, onRest = () => {}, big = false, prefer = null }) {
   let all = false, o, on = false, drag = null, wheelAt = 0, rest = 0;
   const G = Object.fromEntries(GROUPS.map(g => [g, { p: 0, blocks: [], raf: 0, spin: null }]));
   // 줄마다 나올 차례. skip: 다른 자리에 이미 보여서 잠깐 미룬 것
@@ -227,7 +227,12 @@ function makeBoard(root, { feeds, names, pos = {}, onOpen, onRoom, onRest = () =
     let n = Math.round(dy / d.step + v * 1000 * 0.35 / d.step);
     if (e.type === 'pointerup' && Math.abs(dy) >= SWIPE && Math.sign(n) !== Math.sign(dy)) n = Math.sign(dy);
     n = Math.max(-MAX, Math.min(MAX, n)); if (n) low = n < 0;
-    go(d.g, Math.round(d.p0) + n, Math.min(1400, 400 + 85 * Math.abs(n)));
+    let to = Math.round(d.p0) + n;
+    if (big && prefer && n < 0) {                          // 아래로: 취향에 맞는 영상을 화면 위에서 새로 내려보내 PICK 자리에 세운다
+      const b = s.blocks[0], at = b.slots ? b.slots.length + 1 >> 1 : b.rows >> 1, v = prefer(feeds[b.zone], onScreen());
+      if (v) { to = Math.min(to, Math.floor(s.p) - at - 1); b.got.set(to + at, v); n = to - Math.round(d.p0); }
+    }
+    go(d.g, to, Math.min(1400, 400 + 85 * Math.abs(n)));
   };
   root.addEventListener('pointerup', up); root.addEventListener('pointercancel', up);
   root.addEventListener('click', e => { const c = e.target.closest('.cell'); if (e.detail === 0 && c?.item) onOpen?.(c.item, c); });   // 키보드로 누를 때
@@ -296,6 +301,34 @@ function paint(el, b) {
   i.src = thumb(v);
 }
 
+// ---- 취향: 이 폰 안에만 둔다 ----
+// 꼬리표(g)와 배우마다 점수를 쌓는다. 끝까지 보면 +1, 담으면 +2, 바로 넘기면 -0.5. 2점(두 번)부터 취향으로 본다
+let taste = mem.get('taste', null) || {}, picks = 0;
+const marks = v => [...(v.g || '').split(' ').filter(Boolean), ...(clip(v) ? [] : actors(v))];
+const feel = (v, n) => { for (const k in taste) { taste[k] *= .98; if (Math.abs(taste[k]) < .1) delete taste[k]; } for (const k of marks(v)) taste[k] = Math.max(-3, Math.min(8, (taste[k] || 0) + n)); mem.set('taste', taste); };
+let common = null;
+const suits = v => { if (!common) { common = {}; for (const x of D) for (const k of marks(x)) common[k] = (common[k] || 0) + 1; } let n = 0; for (const k of marks(v)) { const t = taste[k] || 0; n += t >= 1.9 ? Math.min(t, 6) / Math.sqrt(1 + common[k] / 6) : t < 0 ? t / 2 : 0; } return n; };
+const fresh = v => !mem.get('seen', []).slice(0, 30).includes(v.id);
+// 취향에 맞는 것과 우리 추천을 하나씩 번갈아 놓는다(맞춤은 많아야 절반). 같은 종류는 이어서 두 개까지만
+function blend(l) {
+  const rest = [...l], like = l.filter(v => suits(v) > .4 && fresh(v)).map(v => [suits(v) * (.6 + Math.random() * .8), v]).sort((a, b) => b[0] - a[0]).map(a => a[1]), out = [], type = v => (v.g || '').split(' ')[0];
+  const take = (from, i) => { const v = from.splice(i, 1)[0], o = from === rest ? like : rest, j = o.indexOf(v); if (j >= 0) o.splice(j, 1); out.push(v); };
+  while (rest.length) {
+    const a = out.at(-1), b = out.at(-2), full = a && b && type(a) === type(b) ? type(a) : 0, from = out.length % 2 && like.length ? like : rest;
+    const own = from === rest ? rest.findIndex(v => type(v) !== full && !like.includes(v)) : -1, i = own >= 0 ? own : from.findIndex(v => type(v) !== full);
+    if (i >= 0) take(from, i); else take(rest, Math.max(0, rest.findIndex(v => type(v) !== full)));
+  }
+  return out;
+}
+// 첫 화면의 PICK: 취향에 맞는 것 하나. 다섯 번에 한 번은 전혀 다른 것을 섞는다
+const prefer = (l, used) => { const c = [...new Set(l)].filter(v => !used.has(v.id) && fresh(v) && suits(v) > .4).sort((a, b) => suits(b) - suits(a)).slice(0, 8); return !c.length || ++picks % 5 === 0 ? null : c[Math.random() * c.length | 0]; };
+// 얼마나 봤나: 실제로 재생된 시간만 잰다
+let eye = null;
+const judge = () => { const w = eye; eye = null; if (!w) return; const part = w.d ? w.sec / w.d : 0; if (clip(w.v) ? part >= .6 || w.sec >= 60 : w.sec >= 180) feel(w.v, 1); else if (clip(w.v) && w.sec >= .5 && w.sec < 3) feel(w.v, -.5); };
+const watch = v => { if (eye?.v === v) return; judge(); eye = { v, sec: 0, d: 0 }; };
+setInterval(() => { if (eye && player?.getPlayerState?.() === 1) { eye.sec += .25; eye.d = player.getDuration() || 0; } }, 250);
+addEventListener('pagehide', () => { const w = eye; judge(); if (w) eye = null; });
+
 // ---- 재생 ----
 const script = src => script[src] ??= new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.append(s); });
 async function api() { if (window.YT?.Player) return; const r = new Promise(ok => { window.onYouTubeIframeAPIReady = ok; }); await script('https://www.youtube.com/iframe_api'); if (!window.YT?.Player) await r; }
@@ -339,9 +372,9 @@ const full = async on => {
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && phone()) { wideOn = false; size(); } });
 matchMedia('(orientation:landscape)').addEventListener('change', e => { wideOn = e.matches; size(); });   // 폰을 옆으로 돌리면 저절로 크게, 세우면 원래대로
 const grow = () => phone() ? `<button class="bt on" data-size>${T.bigger}</button>` : '';
-function stop() { clearInterval(timer); feed?.ro.disconnect(); feed = null; try { player?.destroy(); } catch {} player = null; }
+function stop() { judge(); clearInterval(timer); feed?.ro.disconnect(); feed = null; try { player?.destroy(); } catch {} player = null; }
 async function play(v, n = 0) {
-  const box = $('.box'); if (!box) return; stop();
+  const box = $('.box'); if (!box) return; stop(); watch(v);
   const seen = mem.get('seen', []).filter(x => x !== v.id); mem.set('seen', [v.id, ...seen].slice(0, 40));
   box.classList.remove('big'); box.innerHTML = '<div></div>' + bar(); document.querySelectorAll('[data-part]').forEach(b => b.setAttribute('aria-pressed', b.dataset.part == n)); const pl = $('.parts'), pb = pl?.children[n]; if (pb) pl.scrollLeft = pb.offsetLeft - pl.clientWidth / 3;
   const at = mem.get('at_' + v.id, null);
@@ -382,12 +415,14 @@ function makeFeed(v, begin) {
   const el = $('#feed'), pool = () => list(clip(v) ? v.kind : 'drama').filter(x => flows(x) && !bad.has(x.id)), items = [];
   const add = l => { items.push(...l); el.insertAdjacentHTML('beforeend', l.map(slide).join('')); };
   const me = { el, at: -1 }, holder = document.createElement('div'); holder.className = 'fp'; holder.hidden = true; el.append(holder);
+  // 여섯 개씩 고른다. 보는 동안 생긴 취향이 바로 다음 묶음에 들어간다
+  const more = () => { const all = pool(), n = Math.max(1, all.length - 2), gone = new Set(items.slice(-n)), l = all.filter(x => !gone.has(x)); add(blend(shuffle(l.length ? l : all)).slice(0, 6)); };
   let t = 0, p = null, ready = false;
   const place = () => { const b = el.querySelectorAll('.sl')[me.at]?.querySelector('.fb'); if (!b) return; const r = b.getBoundingClientRect(), o = el.getBoundingClientRect(); holder.style.cssText = `left:${r.left - o.left}px;top:${r.top - o.top + el.scrollTop}px;width:${r.width}px;height:${r.height}px`; };
   const next = () => el.children[me.at + 2]?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
   const load = async () => {
     const x = items[me.at], s = mem.get('at_' + x.id, null), o = { videoId: x.v[0], startSeconds: Math.floor(s?.s || 0) };
-    clearInterval(timer); mem.set('seen', [x.id, ...mem.get('seen', []).filter(i => i !== x.id)].slice(0, 40)); place(); holder.hidden = false;
+    clearInterval(timer); watch(x); mem.set('seen', [x.id, ...mem.get('seen', []).filter(i => i !== x.id)].slice(0, 40)); place(); holder.hidden = false;
     if (p) return ready && p.loadVideoById(o);
     holder.innerHTML = '<div></div>' + (v.kind === 'short' ? '' : bar(1)); p = {};
     try { await api(); } catch { p = null; holder.hidden = true; return toast(T.neterr); }
@@ -405,13 +440,13 @@ function makeFeed(v, begin) {
   const settle = () => {
     const i = Math.round(el.scrollTop / el.clientHeight); if (feed !== me || i === me.at || !items[i]) return;
     me.at = i; const x = items[i]; route.id = x.id; document.title = `${name(x)} | HitPick`; history.replaceState({}, '', url('d/' + x.id + '/'));
-    if (i >= items.length - 3) add(shuffle(pool().filter(y => y !== items.at(-1))));
+    if (i >= items.length - 3) more();
     if (begin) load();
   };
   el.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(settle, 110); }, { passive: true });
   me.play = () => { begin = true; load(); }; me.next = next;
   me.ro = new ResizeObserver(() => { if (me.at < 0) return; el.scrollTop = me.at * el.clientHeight; place(); }); me.ro.observe(el);
-  feed = me; add([v, ...shuffle(pool().filter(x => x !== v))]); settle(); el.focus({ preventScroll: true });
+  feed = me; add([v]); more(); settle(); el.focus({ preventScroll: true });
 }
 
 // ---- 화면 ----
@@ -505,7 +540,7 @@ function start() {
     const l = zip(Z.long, Z.series), m = zip(shuffle(M.filter(v => v.z.includes('hit') || v.z.includes('pick'))), shuffle(V)), r = zip(shuffle(V), shuffle(S));
     for (const k in Z) delete Z[k]; Object.assign(Z, { left: l, mid: m.length ? m : l, right: r.length ? r : l });
   }
-  board = makeBoard($('#board'), { feeds: Z, names: [T.drama, `${T.video} · ${T.short}`], onOpen: v => go('d/' + v.id + '/'), onRoom: () => go('music/'), big: TRY });
+  board = makeBoard($('#board'), { feeds: Z, names: [T.drama, `${T.video} · ${T.short}`], onOpen: v => go('d/' + v.id + '/'), onRoom: () => go('music/'), big: TRY, prefer });
 }
 function setup() {
   T = HP.ui[lang]; document.documentElement.lang = lang;
@@ -536,7 +571,7 @@ box.addEventListener('click', async e => {
   (p || u).disabled = true;
   try {
     if (p) { await pushOn(); mem.set('sub', { ...mem.get('sub', {}), push: 1 }); panel(); }
-    else { await post('/forget'); try { await (await (await navigator.serviceWorker?.getRegistration())?.pushManager.getSubscription())?.unsubscribe(); } catch {} mem.set('sub', 0); mem.set('dev', null); box.close(); mark(); toast(T.unsubbed); }
+    else { await post('/forget'); try { await (await (await navigator.serviceWorker?.getRegistration())?.pushManager.getSubscription())?.unsubscribe(); } catch {} mem.set('sub', 0); mem.set('dev', null); taste = {}; mem.set('taste', null); box.close(); mark(); toast(T.unsubbed); }
   } catch (x) { (p || u).disabled = false; toast(x === T.denied ? x : T.neterr); }
 });
 box.addEventListener('submit', async e => {
@@ -564,7 +599,7 @@ document.addEventListener('click', async e => {
   if (e.target.closest('[data-next]')) return go('d/' + near(v)[0].id + '/');
   const p = e.target.closest('[data-part]'); if (p) return play(v, +p.dataset.part);
   const s = e.target.closest('[data-save]');
-  if (s) { const l = mem.get('save', []), on = !l.includes(v.id); mem.set('save', on ? [v.id, ...l] : l.filter(x => x !== v.id)); s.setAttribute('aria-pressed', on); (s.querySelector('span') || s).textContent = on ? T.saved : T.save; }
+  if (s) { const l = mem.get('save', []), on = !l.includes(v.id); mem.set('save', on ? [v.id, ...l] : l.filter(x => x !== v.id)); if (on) feel(v, 2); s.setAttribute('aria-pressed', on); (s.querySelector('span') || s).textContent = on ? T.saved : T.save; }
   if (e.target.closest('[data-share]')) {
     const u = HP.preview ? watchUrl(v) : location.href;   // 보내기
     try { if (navigator.share && !HP.preview) return await navigator.share({ title: name(v), text: v.h[lang], url: u }); await navigator.clipboard.writeText(u); toast(T.copied); } catch {}
