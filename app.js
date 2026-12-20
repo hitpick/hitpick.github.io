@@ -218,6 +218,13 @@ const actors = v => v.cast.split(', ').filter(n => !/^(Web drama|KBS Drama Speci
 const hash = s => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 const bad = new Set(mem.get('bad', []));                       // 이 기기에서 재생이 막힌 영상. 첫 화면에 다시 내지 않는다
 
+// ---- 서버 (주소가 없으면 구독과 기록은 꺼진다) ----
+const post = async (p, b) => { let dev = mem.get('dev', null); if (!dev) mem.set('dev', dev = crypto.randomUUID()); const r = await fetch(HP.api + p, { method: 'POST', body: JSON.stringify({ dev, lang, ...b }), keepalive: true }); if (!r.ok) throw r.status; };
+const key = v => v.id + '~' + v.t, told = new Set();
+const tell = (v, code) => { const k = key(v) + code; if (!HP.api || told.has(k)) return; told.add(k); post('/seen', { v: key(v), code }).catch(() => {}); };
+const hide = mem.get('hide', { at: 0, l: [] }), hid = new Set(hide.l);   // 이 나라에서 막힌 영상. 다음에 열 때 반영한다
+if (HP.api && Date.now() - hide.at > 36e5) fetch(HP.api + '/hide').then(r => r.ok && r.json()).then(l => l && mem.set('hide', { at: Date.now(), l })).catch(() => {});
+
 // ---- 주소 ----
 const prefix = l => HP.base + (l === 'en' ? '' : l + '/');
 const url = (p, l = lang) => HP.preview ? '#' + (p.replace(/\/$/, '').replace(/\//g, '-') || 'home') : prefix(l) + p;
@@ -250,7 +257,8 @@ async function play(v, n = 0) {
   const seen = mem.get('seen', []).filter(x => x !== v.id); mem.set('seen', [v.id, ...seen].slice(0, 40));
   box.innerHTML = '<div></div>'; document.querySelectorAll('[data-part]').forEach(b => b.setAttribute('aria-pressed', b.dataset.part == n));
   const at = mem.get('at_' + v.id, null);
-  const fail = e => { stop(); if (route.id !== v.id) return; if ([100, 101, 150].includes(e?.data)) { bad.add(v.id); mem.set('bad', [...bad]); } box.innerHTML = `<div class="fail"><strong>${T.fail}</strong><button class="bt on" data-next>${T.next}</button><a class="bt" target="_blank" rel="noopener" href="${watchUrl(v, n)}">${T.yt}</a></div>`; };
+  const fail = e => { stop(); if (route.id !== v.id) return; if ([100, 101, 150].includes(e?.data)) { bad.add(v.id); mem.set('bad', [...bad]); if (first) tell(v, e.data); } box.innerHTML = `<div class="fail"><strong>${T.fail}</strong><button class="bt on" data-next>${T.next}</button><a class="bt" target="_blank" rel="noopener" href="${watchUrl(v, n)}">${T.yt}</a></div>`; };
+  const first = !n && !at?.n;                                  // 대표 영상만 기록한다
   const vars = { autoplay: 1, playsinline: 1, rel: 0, hl: lang, cc_lang_pref: lang, origin: location.origin };
   if (v.list) Object.assign(vars, { listType: 'playlist', list: v.list, ...(v.v.length && !at?.n ? {} : { index: at?.n || 0 }) });
   if (at && (v.list || at.n === n)) vars.start = Math.floor(at.s);
@@ -260,7 +268,7 @@ async function play(v, n = 0) {
     onStateChange: e => {
       clearInterval(timer);
       const i = v.list ? Math.max(0, player.getPlaylistIndex?.() ?? 0) : n;
-      if (e.data === 1) timer = setInterval(() => { const s = player.getCurrentTime(), d = player.getDuration(); if (d > 600) mem.set('at_' + v.id, s / d > .95 ? null : { n: i, s }); }, 5000);
+      if (e.data === 1) timer = setInterval(() => { const s = player.getCurrentTime(), d = player.getDuration(); if (first && s > 3) tell(v, 0); if (d > 600) mem.set('at_' + v.id, s / d > .95 ? null : { n: i, s }); }, 5000);
       if (e.data === 0) { if (v.list) { if (i >= (player.getPlaylist()?.length || 1) - 1) go('d/' + near(v)[0].id + '/'); } else if (n + 1 < v.v.length) play(v, n + 1); else go('d/' + near(v)[0].id + '/'); }
     },
     onError: fail,                                             // 100 지워짐, 101과 150 다른 사이트 재생 금지
@@ -275,6 +283,7 @@ const card = v => `<li><a href="${url('d/' + v.id + '/')}" data-go="d/${v.id}/">
 const grid = l => `<ul class="grid">${l.map(card).join('')}</ul>`;
 const icon = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><path d="M9.5 7.5v9l7-4.5z"/></svg>';
 const people = () => { const m = new Map(); for (const v of D) for (const a of actors(v)) m.set(a, [...(m.get(a) || []), v]); return m; };
+const subBtn = () => HP.api ? `<button class="bt ${mem.get('sub', 0) ? '' : 'neon'}" data-sub>${mem.get('sub', 0) ? T.subscribed : T.subscribe}</button>` : '';
 const pages = {
   d(id) {
     const v = byId[id]; if (!v) return pages.dramas();
@@ -284,7 +293,7 @@ const pages = {
 <p class="meta">${[lang === 'ko' ? v.title : v.ko, v.y, len(v), kind(v), [T.kr, T.sub, T.sub2][v.en]].filter((x, i, a) => x && x !== name(v)).map(esc).join(' · ')}</p>
 ${actors(v).length ? `<p class="meta">${T.with} ${actors(v).map(a => `<a href="${url('stars/' + slug(a) + '/')}" data-go="stars/${slug(a)}/">${esc(a)}</a>`).join(', ')}</p>` : ''}
 <p class="meta">YouTube · ${esc(v.ch)}</p>
-<div class="act">${!HP.preview && v.v.length > 1 ? v.v.map((_, i) => `<button class="bt" data-part="${i}" aria-pressed="false">${T.part} ${i + 1}${lang === 'ko' ? '부' : ''}</button>`).join('') : ''}<button class="bt" data-save aria-pressed="${saved}">${saved ? T.saved : T.save}</button><button class="bt" data-share>${T.share}</button><a class="bt" target="_blank" rel="noopener" href="${watchUrl(v)}">${T.yt}</a></div>
+<div class="act">${subBtn()}${!HP.preview && v.v.length > 1 ? v.v.map((_, i) => `<button class="bt" data-part="${i}" aria-pressed="false">${T.part} ${i + 1}${lang === 'ko' ? '부' : ''}</button>`).join('') : ''}<button class="bt" data-save aria-pressed="${saved}">${saved ? T.saved : T.save}</button><button class="bt" data-share>${T.share}</button><a class="bt" target="_blank" rel="noopener" href="${watchUrl(v)}">${T.yt}</a></div>
 <h2>${T.more}</h2>${grid(near(v).slice(0, 12))}</div></article>`;
   },
   dramas: () => `<div class="pad"><h1>${T.drama}</h1><h2></h2>${grid([...D].sort((a, b) => name(a).localeCompare(name(b), lang)))}</div>`,
@@ -296,8 +305,10 @@ ${actors(v).length ? `<p class="meta">${T.with} ${actors(v).map(a => `<a href="$
   search: () => `<div class="pad"><h1 hidden>${T.search}</h1><input id="q" type="search" placeholder="${T.find}" aria-label="${T.find}" autocomplete="off"><div id="found">${grid(D.slice(0, 12))}</div></div>`,
   my() {
     const of = k => mem.get(k, []).map(i => byId[i]).filter(Boolean), s = of('save'), r = of('seen');
-    return `<div class="pad"><h1>${T.my}</h1><h2></h2>${s.length ? grid(s) : `<p class="meta">${T.empty}</p>`}${r.length ? `<h2>${T.recent}</h2>${grid(r)}` : ''}<h2>${T.about}</h2><p class="meta">${T.abouttext}</p><p class="meta"><a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube Terms</a> &nbsp; <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy</a></p></div>`;
+    return `<div class="pad"><h1>${T.my}</h1>${HP.api ? `<div class="act">${subBtn()}</div>` : '<h2></h2>'}${s.length ? grid(s) : `<p class="meta">${T.empty}</p>`}${r.length ? `<h2>${T.recent}</h2>${grid(r)}` : ''}<h2>${T.about}</h2><p class="meta">${T.abouttext}</p><p class="meta"><a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube Terms</a> &nbsp; <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy</a>${HP.api ? ` &nbsp; <a href="${url('privacy/')}" data-go="privacy/">${T.privacy}</a>` : ''}</p></div>`;
   },
+  new() { const l = (HP.news || []).map(i => byId[i]).filter(Boolean); return l.length ? `<div class="pad"><h1>${T.new}</h1><h2></h2>${grid(l)}</div>` : pages.dramas(); },
+  privacy: () => `<div class="pad"><h1>${T.privacy}</h1>${T.priv.map(p => `<p class="say">${p}</p>`).join('')}</div>`,
   music: () => `<div class="pad"><h1>${T.music}</h1><p class="hook">${T.soon}</p></div>`,
   games: () => `<div class="pad"><h1>${T.game}</h1><p class="hook">${T.soon}</p></div>`
 };
@@ -320,13 +331,41 @@ function start() {
 }
 function setup() {
   T = HP.ui[lang]; document.documentElement.lang = lang;
-  for (const v of D = HP.data) Object.assign(v, { paint(el, b) { paint(el, b); } });
-  for (const v of D) { byId[v.id] = v; v.title ||= v.ko; v.label = name(v); }
+  for (const v of HP.data) Object.assign(v, { paint(el, b) { paint(el, b); } });
+  for (const v of HP.data) { byId[v.id] = v; v.title ||= v.ko; v.label = name(v); }
+  D = HP.data.filter(v => !hid.has(key(v)));
   for (const e of document.querySelectorAll('[data-t]')) e.textContent = T[e.dataset.t];
   for (const e of document.querySelectorAll('[data-l]')) e.setAttribute('aria-label', T[e.dataset.l]);
   for (const a of document.querySelectorAll('#app [data-go]')) a.href = url(a.dataset.go);
 }
-const toast = t => { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { e.hidden = true; }, 1800); };
+// ---- 구독 ----
+const box = $('#sub'), ios = /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone, canPush = 'PushManager' in window && 'serviceWorker' in navigator;
+function panel(fresh, mail) {
+  const s = mem.get('sub', {});
+  box.innerHTML = `<h2>${fresh ? T.thanks : T.subscribed}</h2><p>${T.thanks2}</p>${mail ? `<form><input name="m" type="email" required maxlength="120" autocomplete="email" placeholder="${T.mailph}" aria-label="${T.mailph}"><p class="meta">${T.mailnote} <a href="${url('privacy/')}" data-go="privacy/">${T.privacy}</a></p><button class="bt on">${T.mailsend}</button></form>` : `${canPush ? `<button class="bt ${s.push ? '' : 'on'}" data-push ${s.push ? 'disabled' : ''}>${s.push ? T.notified : T.notify}</button>` : ios ? `<p class="meta">${T.ios}</p>` : ''}<button class="bt" data-mail ${s.mail ? 'disabled' : ''}>${s.mail ? T.mailok : T.mail}</button>`}<button class="bt bare" data-close>${fresh ? T.later : T.close}</button>${fresh || mail ? '' : `<button class="bt bare" data-unsub>${T.unsub}</button>`}`;
+  if (!box.open) box.showModal(); if (mail) box.querySelector('input').focus();
+}
+const mark = () => document.querySelectorAll('[data-sub]').forEach(b => { b.outerHTML = subBtn(); });
+async function pushOn() {
+  if (await Notification.requestPermission() !== 'granted') throw T.denied;
+  await navigator.serviceWorker.register(`${HP.base}sw.js?l=${lang}`); const g = await navigator.serviceWorker.ready;
+  const p = await g.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: HP.vapid }); await post('/push', { endpoint: p.endpoint });
+}
+box.addEventListener('click', async e => {
+  if (e.target === box || e.target.closest('[data-close],[data-go]')) return box.close();
+  if (e.target.closest('[data-mail]')) return panel(0, 1);
+  const p = e.target.closest('[data-push]'), u = e.target.closest('[data-unsub]'); if (!p && !u) return;
+  (p || u).disabled = true;
+  try {
+    if (p) { await pushOn(); mem.set('sub', { ...mem.get('sub', {}), push: 1 }); panel(); }
+    else { await post('/forget'); try { await (await (await navigator.serviceWorker?.getRegistration())?.pushManager.getSubscription())?.unsubscribe(); } catch {} mem.set('sub', 0); mem.set('dev', null); box.close(); mark(); toast(T.unsubbed); }
+  } catch (x) { (p || u).disabled = false; toast(x === T.denied ? x : T.neterr); }
+});
+box.addEventListener('submit', async e => {
+  e.preventDefault(); const b = e.target.querySelector('button'); b.disabled = true;
+  try { await post('/email', { email: e.target.m.value, agree: true }); mem.set('sub', { ...mem.get('sub', {}), mail: 1 }); panel(); } catch (x) { b.disabled = false; toast(x === 400 ? T.mailbad : T.neterr); }
+});
+const toast = t => { const e = $('#toast'); (box.open ? box : document.body).append(e); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { e.hidden = true; }, 1800); };
 $('#lang').innerHTML = Object.entries(LANGS).map(([k, n]) => `<option value="${k}">${n}</option>`).join('');
 $('#lang').value = lang;
 $('#lang').onchange = e => {
@@ -338,6 +377,8 @@ $('#h').onclick = () => route.page === 'home' ? board?.spin() : go('');
 document.addEventListener('click', async e => {
   const g = e.target.closest('[data-go]'), v = byId[route?.id];
   if (g) { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); return go(g.dataset.go); }
+  const sb = e.target.closest('[data-sub]');
+  if (sb) { if (mem.get('sub', 0)) return panel(); sb.disabled = true; try { await post('/sub'); mem.set('sub', {}); mark(); panel(1); } catch { sb.disabled = false; toast(T.neterr); } return; }
   if (e.target.closest('[data-play]')) return play(v);
   if (e.target.closest('[data-next]')) return go('d/' + near(v)[0].id + '/');
   const p = e.target.closest('[data-part]'); if (p) return play(v, +p.dataset.part);
