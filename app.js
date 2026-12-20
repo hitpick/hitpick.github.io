@@ -96,7 +96,7 @@ function makeBoard(root, { feeds, names, pos = {}, onOpen, onRoom, onRest = () =
     if (r > b.hi && b.got.has(r) && onScreen(b, r).has(b.got.get(r)?.id)) {                  // 되돌렸다 다시 올 때 그사이 다른 자리에 나온 것이면 바꾼다
       src[b.zone].skip.push(b.got.get(r)); b.got.delete(r);
     }
-    if (!b.got.has(r)) b.got.set(r, r < 0 ? feeds[b.zone][mod(r, feeds[b.zone].length)] : next(b.zone));
+    if (!b.got.has(r)) b.got.set(r, next(b.zone));
     return b.got.get(r);
   };
 
@@ -107,7 +107,7 @@ function makeBoard(root, { feeds, names, pos = {}, onOpen, onRoom, onRest = () =
     if (v.paint) v.paint(el, b);
     else if (v.image) { const i = new Image(); i.src = v.image; i.alt = ''; i.draggable = false; el.append(i); }
     else { const h = document.createElement('span'); h.className = 'card'; h.textContent = v.hook; el.append(h); }  // 그림이 없는 영상은 HitPick 카드
-    if (/^(hit|pick)/.test(b.zone) && v.title) { const t = document.createElement('p'); t.textContent = v.label || v.title; el.append(t); }
+    if (!v.paint && /^(hit|pick)/.test(b.zone) && v.title) { const t = document.createElement('p'); t.textContent = v.label || v.title; el.append(t); }
   }
   function draw(g) {
     const { p, blocks } = G[g], f = Math.floor(p);
@@ -248,12 +248,13 @@ const art = v => { const k = Object.keys(HP.art); return HP.art[k[hash(v.id) % k
 const tall = "if(this.naturalWidth<=120)this.onerror()";
 const img = v => !HP.preview && v.kind === 'short' ? `<img alt="" loading="lazy" src="${thumb(v)}" onload="${tall}" onerror="this.onload=this.onerror=null;this.src='${thumb(v, 1)}'">` : HP.preview ? `<img alt="" src="${art(v)}">` : `<img alt="" loading="lazy" src="${thumb(v, 1)}">`;
 function paint(el, b) {
-  const v = el.item, i = new Image(); i.alt = ''; i.draggable = false;
-  const big = /^(hit|pick)/.test(b.zone);
-  el.classList.toggle('zoom', v.kind === 'short' && b.w > b.h);   // 세로 영상을 가로 칸에 넣을 때 옆의 빈 곳을 잘라낸다
-  if (HP.preview) { i.src = art(v); el.append(i); if (!big) { const e = document.createElement('em'); e.textContent = name(v); el.append(e); } return; }
+  // 그림을 자르지 않는다. 가로 그림은 통째로 위에, 제목은 그 아래. 세로 영상은 세로 칸을 채우고, 가로 칸에서는 왼쪽에 통째로 둔다
+  const v = el.item, i = new Image(), up = v.kind === 'short', flat = b.w > b.h, pic = document.createElement('span'); i.alt = ''; i.draggable = false;
+  el.className = 'cell ' + (up ? flat ? 'side' : 'full' : 'top'); pic.className = 'pc'; pic.append(i); el.append(pic);
+  if (!up || flat) { const t = document.createElement('p'); t.textContent = name(v); t.style.webkitLineClamp = up ? 4 : Math.max(1, Math.floor(((b.step - b.gap) - b.w * 9 / 16 - 8) / 16)); el.append(t); }
+  if (HP.preview) { i.src = art(v); return; }
   const low = () => { i.onload = i.onerror = null; i.src = thumb(v, 1); };
-  i.onerror = low; i.onload = () => { if (i.naturalWidth <= 120) low(); }; i.src = thumb(v); el.append(i);
+  i.onerror = low; i.onload = () => { if (i.naturalWidth <= 120) low(); }; i.src = thumb(v);
 }
 
 // ---- 재생 ----
@@ -390,7 +391,7 @@ function show() {
 function start() {
   const ok = D.filter(v => !bad.has(v.id)), V = ok.filter(v => v.kind === 'video'), S = ok.filter(v => v.kind === 'short'), M = ok.filter(v => !clip(v));
   const z = n => shuffle(M.filter(v => v.z.includes(n))), or = (a, b) => a.length ? shuffle(a) : shuffle(b);
-  const Z = { long: or(M.filter(v => !v.list), M), series: or(M.filter(v => v.list), M), star: z('star'), hit1: z('hit'), pick1: z('pick'), video: or(V, z('fun')), short: or(S, z('star')) };
+  const Z = { long: or(M.filter(v => !v.list), M), series: or(M.filter(v => v.list), M), star: z('star'), hit1: z('hit'), pick1: z('pick'), video: or(V, S.slice(S.length >> 1)), short: or(V.length ? S : S.slice(0, S.length >> 1), M) };
   const mix = or([...V, ...S], M), half = mix.length >> 1; Z.hit2 = mix.slice(0, half); Z.pick2 = mix.slice(half);
   board = makeBoard($('#board'), { feeds: Z, names: [T.drama, `${T.video} · ${T.short}`], onOpen: v => go('d/' + v.id + '/'), onRoom: () => go('music/') });
 }
