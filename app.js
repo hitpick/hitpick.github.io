@@ -346,6 +346,15 @@ function makeFeed(v, begin) {
 }
 
 // ---- 화면 ----
+// 형님이 만든 노래. 사운드클라우드 공식 재생기로 튼다. 한 곡이 끝나면 다음 곡으로 넘어간다
+const SONGS = [['Love Will Never Cease', 'love-will-never-cease'], ['My Dream Will Never Be Broken', 'my-dream-will-never-be-broken'], ['Your Fragrance', 'your-fragrance'], ['Your Fragrance (2)', 'your-fragrance-2'], ['Until the Dawn', 'until-the-dawn'], ['My First Love', 'my-first-love'], ['Echoes of You', 'echoes-of-you'], ['Toward My Inner Dream (K-pop)', 'toward-my-inner-dream-k-pop'], ['The Girl Who Makes My Heart Beat (K-pop)', 'the-girl-who-makes-my-heart'], ['Scent of You (K-pop)', 'scent-of-you-k-pop']];
+const scUrl = (i, go) => `https://w.soundcloud.com/player/?url=${encodeURIComponent('https://soundcloud.com/ihtnlbes1wvp/' + SONGS[i][1])}&visual=true&color=%239a8bff&hide_related=true&show_comments=false&show_reposts=false${go ? '&auto_play=true' : ''}`;
+let songAt = 0;
+async function song(i, go = true) {
+  const f = $('.sc'); if (!f) return; songAt = i; if (go) f.src = scUrl(i, 1);
+  document.querySelectorAll('[data-song]').forEach(b => b.setAttribute('aria-pressed', b.dataset.song == i));
+  try { await script('https://w.soundcloud.com/player/api.js'); const w = SC.Widget(f); w.unbind(SC.Widget.Events.FINISH); w.bind(SC.Widget.Events.FINISH, () => { if (f.isConnected) song((songAt + 1) % SONGS.length); }); } catch {}
+}
 const GAMES = [['iron-tide', 'IRON TIDE'], ['sky-drop-bombs', 'SKY DROP BOMBS']];   // 형님이 만든 게임. GamePix에서 열린다
 const card = v => `<li><a href="${url('d/' + v.id + '/')}" data-go="d/${v.id}/"><span class="pic">${img(v)}</span><b>${esc(name(v))}</b><small>${[v.y || '', kind(v)].filter(Boolean).join(' · ')}</small></a></li>`;
 const grid = l => `<ul class="grid${l.length && l.every(v => v.kind === 'short') ? ' tall' : ''}">${l.map(card).join('')}</ul>`;
@@ -382,7 +391,7 @@ ${actors(v).length ? `<p class="meta">${T.with} ${actors(v).map(a => `<a href="$
   },
   new() { const l = (HP.news || []).map(i => byId[i]).filter(Boolean); return l.length ? `<div class="pad"><h1>${T.new}</h1><h2></h2>${grid(l)}</div>` : pages.dramas(); },
   privacy: () => `<div class="pad"><h1>${T.privacy}</h1>${T.priv.map(p => `<p class="say">${p}</p>`).join('')}</div>`,
-  music: () => `<div class="pad"><h1>${T.music}</h1><p class="hook">${T.soon}</p></div>`,
+  music: () => `<div class="pad"><h1>${T.music}</h1><iframe class="sc" title="SoundCloud" allow="autoplay" src="${scUrl(0)}"></iframe><ol class="songs">${SONGS.map(([n], i) => `<li><button data-song="${i}" aria-pressed="${!i}"><i>${i + 1}</i><b>${esc(n)}</b>${icon}</button></li>`).join('')}</ol><p class="meta"><a href="https://soundcloud.com/ihtnlbes1wvp" target="_blank" rel="noopener">SoundCloud · 럭키세븐</a></p></div>`,
   games: () => `<div class="pad"><h1>${T.game}</h1><ul class="games">${GAMES.map(([s, n], i) => `<li><a href="https://www.gamepix.com/play/${s}" target="_blank" rel="noopener"><img alt="" src="https://img.gamepix.com/games/${s}/cover/${s}.png?w=640&ar=16:10"><b>${n}</b><p>${T.games[i]}</p><span class="bt neon">${T.playgame}</span></a></li>`).join('')}</ul></div>`
 };
 let auto = false;
@@ -392,8 +401,9 @@ function show() {
   $('#board').hidden = !home; view.hidden = home;
   if (home) { view.innerHTML = ''; if (!board) start(); } else { view.innerHTML = pages[route.page](route.id); view.scrollTop = 0; }
   document.title = route.page === 'd' && byId[route.id] ? `${name(byId[route.id])} | HitPick` : 'HitPick';
-  document.querySelectorAll('nav [data-go]').forEach(a => a.toggleAttribute('aria-current', a.dataset.go === ({ stars: 'dramas', search: 'dramas', d: { video: 'videos', short: 'shorts' }[byId[route.id]?.kind] || 'dramas' }[route.page] || route.page) + '/'));
+  document.querySelectorAll('nav [data-go],.go2 a').forEach(a => a.toggleAttribute('aria-current', a.dataset.go === ({ stars: 'dramas', search: 'dramas', d: { video: 'videos', short: 'shorts' }[byId[route.id]?.kind] || 'dramas' }[route.page] || route.page) + '/'));
   const flow = route.page === 'd' && flows(byId[route.id]); $('#app').classList.toggle('flow', flow);
+  if (route.page === 'music') song(0, false);
   if (flow) makeFeed(byId[route.id], auto);
   else if (route.page === 'd' && auto && !HP.preview && byId[route.id]) play(byId[route.id]);
   auto = true;                                                 // 주소로 바로 들어온 첫 화면만 재생 버튼을 보여준다
@@ -456,6 +466,7 @@ document.addEventListener('click', async e => {
   const sb = e.target.closest('[data-sub]');
   if (sb) { if (mem.get('sub', 0)) return panel(); sb.disabled = true; try { await post('/sub'); mem.set('sub', {}); mark(); panel(1); } catch { sb.disabled = false; toast(T.neterr); } return; }
   if (e.target.closest('[data-play]')) return feed ? feed.play() : play(v);
+  const so = e.target.closest('[data-song]'); if (so) return song(+so.dataset.song);
   if (e.target.closest('[data-after]')) return feed?.next();
   if (e.target.closest('[data-size]')) { if (!player) { wideOn = true; return feed ? feed.play() : play(v); } wideOn = !$('.big'); return size(); }
   if (e.target.closest('[data-next]')) return go('d/' + near(v)[0].id + '/');
