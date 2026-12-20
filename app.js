@@ -18,7 +18,7 @@ function layout(aw, ah, names = [], look = '') {
   if (look === 'b') return layoutB(aw, ah, names);
   const wide = aw > ah * 0.8;                              // 큰 화면
   const W = wide ? Math.min(aw - 80, ah * 1.35) : aw - 12, H = ah - 26, x = (aw - W) / 2, y = 14;
-  const s = W * (wide ? 0.3 : look === 'a' ? 0.335 : 0.285), mw = W - 2 * s;      // 세로줄 폭, 가운데 폭
+  const s = W * (wide ? 0.3 : look === 'a' ? 0.335 : 0.31), mw = W - 2 * s;      // 세로줄 폭, 가운데 폭
   const bar = H * (wide ? 0.2 : 0.17), half = (H - bar) / 2;
   const X = [x, x + s, x + s + mw, x + W], Y = [y, y + half, y + half + bar, y + H];
   const r = wide ? 28 : 20, p = wide ? 10 : 5, g = wide ? 8 : 6, mid2 = wide ? 22 : 18, blocks = [];   // mid2: 세로줄의 위아래 사이
@@ -31,12 +31,12 @@ function layout(aw, ah, names = [], look = '') {
   }
   const k = wide ? 3 : 2, cw = (mw - (k - 1) * g) / k;
   for (let j = 0; j < k; j++) put('mid', 'star', j, 1, X[1] + j * (cw + g), Y[1] + p, cw, bar - 2 * p, g, '10px', '10px');
-  const gap = wide ? 20 : look === 'a' ? 5 : 10, an = wide ? 46 : 32, sb = wide ? 20 : 15, left = X[1] + gap, w = mw - 2 * gap;
+  const gap = wide ? 20 : look === 'a' ? 5 : 7, an = wide ? 46 : 32, sb = wide ? 20 : 15, left = X[1] + gap, w = mw - 2 * gap;
   const tv = { l: left, t: y + an, w, h: Y[1] - gap - y - an };
   const top = Y[2] + gap + sb + (wide ? 18 : 12), slate = { l: left, t: top, w, h: Y[3] - top };
   for (const [zone, b] of [['hit', tv], ['pick', slate]]) {
-    const G = 6, hv = (b.h - 10 - G) / 2;   // 위아래 2개. 1은 드라마, 2는 동영상과 쇼츠
-    for (let j = 0; j < 2; j++) put('mid', zone + (j + 1), j, 1, b.l + 5, b.t + 5 + j * (hv + G), b.w - 10, hv, G, j ? '4px 4px 12px 12px' : '12px 12px 4px 4px', '4px');
+    const G = 6, hv = (b.h - 10 - G) / 2;   // 폰은 위아래 2개, 큰 화면은 옆으로 2개. 1은 드라마, 2는 동영상과 쇼츠
+    const hw = (b.w - 10 - G) / 2; for (let j = 0; j < 2; j++) if (wide) put('mid', zone + (j + 1), j, 1, b.l + 5 + j * (hw + G), b.t + 5, hw, b.h - 10, G, j ? '4px 12px 12px 4px' : '12px 4px 4px 12px', '4px'); else put('mid', zone + (j + 1), j, 1, b.l + 5, b.t + 5 + j * (hv + G), b.w - 10, hv, G, j ? '4px 4px 12px 12px' : '12px 12px 4px 4px', '4px');
   }
   const mid = left + w / 2;                                // 안테나를 누르는 자리. TV 화면과 겹치지 않는다
   return { aw, ah, names, wide, X, Y, r, an, sb, tv, slate, blocks, antenna: { l: mid - 48, t: tv.t - 44, w: 96, h: 44 } };
@@ -260,24 +260,13 @@ const art = v => { const k = Object.keys(HP.art); return HP.art[k[hash(v.id) % k
 const tall = "if(this.naturalWidth<=120)this.onerror()";
 const img = v => !HP.preview && v.kind === 'short' ? `<img alt="" loading="lazy" src="${thumb(v)}" onload="${tall}" onerror="this.onload=this.onerror=null;this.src='${thumb(v, 1)}'">` : HP.preview ? `<img alt="" src="${art(v)}">` : `<img alt="" loading="lazy" src="${thumb(v, 1)}">`;
 function paint(el, b) {
-  // 칸을 장면 사진으로 꽉 채우고 제목을 아래에 크게 쓴다. 드라마와 가로 동영상은 글씨가 없는 장면(shots.txt)을 쓴다
-  if (b.look && !HP.preview) {                                 // 유튜브 그림 그대로, 자르지 않고. 제목은 아래에 굵게
-    const v = el.item, i = new Image(), up = v.kind === 'short', t = document.createElement('p'); i.alt = ''; i.draggable = false; el.append(i); el.classList.toggle('as', !up);
-    const low = () => { i.onload = i.onerror = null; i.src = thumb(v, 1); }; i.onerror = low; i.onload = () => { if (i.naturalWidth <= 120) low(); }; i.src = thumb(v);
-    if (!up) {                                                  // 그림이 칸을 채우고 남는 높이를 제목이 쓴다. 빈 곳이 없다
-      const h = b.step - b.gap, ph = Math.min(b.w * 9 / 16 * 1.06, h - 23), two = h - ph > 42; i.style.height = ph + 'px'; t.innerHTML = `<span style="-webkit-line-clamp:${two ? 2 : 1}">${esc(name(v))}</span>`; el.append(t);
-    } else i.style.transform = `scale(${Math.max(1, b.w / (b.step - b.gap) * 16 / 9)})`;
-    return;
-  }
-  const v = el.item, i = new Image(), up = v.kind === 'short', flat = b.w > b.h, zoom = n => { i.style.transform = n > 1 ? `scale(${n})` : ''; }; i.alt = ''; i.draggable = false; el.append(i);
+  // 유튜브 썸네일로 칸을 꽉 채우고 제목을 그림 위에 굵게 쓴다
+  const v = el.item, i = new Image(), up = v.kind === 'short', flat = b.w > b.h; i.alt = ''; i.draggable = false; el.append(i); el.classList.remove('as');
   if (!up || flat) { const t = document.createElement('p'), q = document.createElement('span'); q.textContent = name(v); t.append(q); el.append(t); }
   if (HP.preview) { i.src = art(v); return; }
-  if (up) {
-    const low = () => { i.onload = i.onerror = null; i.src = thumb(v, 1); };
-    i.onerror = low; i.onload = () => { if (i.naturalWidth <= 120) low(); }; if (flat) { zoom(3.17 * Math.max(1, b.w / b.h * 9 / 16)); i.style.transformOrigin = '50% 40%'; } else zoom(Math.max(1, b.w / (b.step - b.gap) * 16 / 9)); i.src = thumb(v); return;
-  }
-  const k = v.p[0], bars = v.p[1] ? 1.28 : 1, wide = Math.max(1, b.w / b.h * 9 / 16), low = () => { i.onload = i.onerror = null; zoom(Math.max(1, bars / wide)); i.src = `https://i.ytimg.com/vi/${v.t}/mq${k}.jpg`; };
-  i.onerror = low; i.onload = () => { if (i.naturalWidth <= 120) low(); }; zoom(Math.max(1, bars / wide)); i.src = `https://i.ytimg.com/vi/${v.t}/maxres${k}.jpg`;
+  const low = () => { i.onload = i.onerror = null; i.src = thumb(v, 1); }; i.onerror = low; i.onload = () => { if (i.naturalWidth <= 120) low(); };
+  if (up) { i.style.transform = `scale(${flat ? 3.17 * Math.max(1, b.w / b.h * 9 / 16) : Math.max(1, ratio * 16 / 9)})`; if (flat) i.style.transformOrigin = '50% 40%'; }
+  i.src = thumb(v);
 }
 
 // ---- 재생 ----
@@ -407,7 +396,7 @@ ${actors(v).length ? `<p class="meta">${T.with} ${actors(v).map(a => `<a href="$
   music: () => `<div class="pad"><h1>${T.music}</h1><p class="hook">${T.soon}</p></div>`,
   games: () => `<div class="pad"><h1>${T.game}</h1><ul class="games">${GAMES.map(([s, n], i) => `<li><a href="https://www.gamepix.com/play/${s}" target="_blank" rel="noopener"><img alt="" src="https://img.gamepix.com/games/${s}/cover/${s}.png?w=640&ar=16:10"><b>${n}</b><p>${T.games[i]}</p><span class="bt neon">${T.playgame}</span></a></li>`).join('')}</ul></div>`
 };
-const LOOK = /[?&]look=([ab])/.exec(location.search)?.[1] || 'b';
+const LOOK = /[?&]look=([ab])/.exec(location.search)?.[1] || '';
 let auto = false;
 function show() {
   stop(); route = read(); if (!pages[route.page] && route.page !== 'home') route = { page: 'home' };
@@ -425,7 +414,7 @@ function start() {
   const ok = D.filter(v => !bad.has(v.id)), V = ok.filter(v => v.kind === 'video'), S = ok.filter(v => v.kind === 'short'), M = ok.filter(v => !clip(v));
   const z = n => shuffle(M.filter(v => v.z.includes(n))), or = (a, b) => a.length ? shuffle(a) : shuffle(b);
   const Z = { long: or(M.filter(v => !v.list), M), series: or(M.filter(v => v.list), M), star: z('star'), hit1: z('hit'), pick1: z('pick'), video: or(V, S.slice(S.length >> 1)), short: or(V.length ? S : S.slice(0, S.length >> 1), M) };
-  const mix = or([...V, ...S], M), half = mix.length >> 1; Z.hit2 = mix.slice(0, half); Z.pick2 = mix.slice(half); if (LOOK && V.length) { Z.hit2 = shuffle(V); Z.pick2 = shuffle(V); }
+  const mix = or([...V, ...S], M), half = mix.length >> 1; Z.hit2 = mix.slice(0, half); Z.pick2 = mix.slice(half); if (V.length) { Z.hit2 = shuffle(V); Z.pick2 = shuffle(V); }
   board = makeBoard($('#board'), { feeds: Z, look: LOOK, names: [T.drama, `${T.video} · ${T.short}`], onOpen: v => go('d/' + v.id + '/'), onRoom: () => go('music/') });
 }
 function setup() {
