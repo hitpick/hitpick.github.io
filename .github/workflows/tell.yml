@@ -1,0 +1,21 @@
+name: tell
+on:
+  push:
+    branches: [feed]
+    paths: ['tell.txt', '.github/workflows/tell.yml']
+permissions:
+  contents: write
+jobs:
+  tell:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          K=5f0c9a7e31d84b62a9e4c7d108b35f26; H=hitpick.github.io
+          curl -fsS "https://$H/sitemap.xml?x=$(date +%s)" | grep -o '<loc>[^<]*' | sed 's/<loc>//' | jq -R . | jq -s --arg k $K --arg h $H '{host:$h,key:$k,keyLocation:("https://"+$h+"/"+$k+".txt"),urlList:.}' > b.json
+          echo "pages $(jq '.urlList|length' b.json)" > told.txt
+          for e in https://www.bing.com/indexnow https://searchadvisor.naver.com/indexnow https://yandex.com/indexnow https://search.seznam.cz/indexnow https://indexnow.yep.com/indexnow; do
+            echo "$e $(curl -sS -m 60 -o /dev/null -w '%{http_code}' -X POST -H 'content-type: application/json; charset=utf-8' --data @b.json $e || echo fail)" >> told.txt; done
+          cat told.txt; rm b.json
+          git config user.name hitpick; git config user.email hitpick@users.noreply.github.com
+          git add told.txt && git commit -qm "told" && git pull -q --rebase && git push -q || true
