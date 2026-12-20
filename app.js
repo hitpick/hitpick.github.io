@@ -249,7 +249,7 @@ const img = v => !HP.preview && v.kind === 'short' ? `<img alt="" loading="lazy"
 function paint(el, b) {
   // 그림을 자르지 않는다. 가로 그림은 통째로 위에, 제목은 그 아래. 세로 영상은 세로 칸을 채우고, 가로 칸에서는 왼쪽에 통째로 둔다
   const v = el.item, i = new Image(), up = v.kind === 'short', flat = b.w > b.h, long = !up && b.w > b.h * 2.2, pic = document.createElement('span'); i.alt = ''; i.draggable = false;
-  el.className = 'cell ' + (up ? flat ? 'side' : 'full' : long ? 'side long' : 'top'); pic.className = 'pc'; pic.append(i); const room = b.step - b.gap - 21; if (!up && !long && b.w * 9 / 16 > room) { pic.style.cssText = `height:${room}px;aspect-ratio:auto`; i.style.objectFit = 'contain'; }   // 낮은 화면: 그림을 줄여 제목 자리를 남긴다 el.append(pic);
+  el.className = 'cell ' + (up ? flat ? 'side' : 'full' : long ? 'side long' : 'top'); pic.className = 'pc'; pic.append(i); const room = b.step - b.gap - 21; if (!up && !long && b.w * 9 / 16 > room) { pic.style.cssText = `height:${room}px;aspect-ratio:auto`; i.style.objectFit = 'contain'; } el.append(pic);
   if (!up || flat) { const t = document.createElement('p'); t.textContent = name(v); t.style.webkitLineClamp = up || long ? 4 : Math.max(1, Math.floor(((b.step - b.gap) - b.w * 9 / 16 - 8) / 16)); el.append(t); }
   if (HP.preview) { i.src = art(v); return; }
   const low = () => { i.onload = i.onerror = null; i.src = thumb(v, 1); };
