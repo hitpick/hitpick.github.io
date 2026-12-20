@@ -90,3 +90,4 @@ h1{margin:0;font-size:26px;line-height:1.15;font-weight:800;text-wrap:balance}h2
 .bar .seek{flex:1;gap:0;padding:0}.bar .seek i{display:none}
 @media(orientation:portrait){.bar .seek{--ax:rx;height:56px;margin:0 16px}.bar .seek u{inset:0 0 0 auto}.bar .seek u:after{right:auto;left:-9px}}
 @media(orientation:landscape){.bar .seek{--ax:y;width:56px;height:auto;margin:16px 0;justify-content:center;align-items:stretch}.bar .seek .ln{flex:none;width:7px;height:auto}.bar .seek u{inset:0 0 auto;width:auto;height:calc(var(--f)*100%)}.bar .seek u:after{right:auto;left:50%;top:auto;bottom:-9px;margin:0 0 0 -9px}}
+#board .strip .cell img{flex:1 1 0;min-height:0;height:auto!important}#board .strip .cell p{flex:0 0 25px}#board .tallwin>div{width:100%;aspect-ratio:4/5;overflow:hidden;flex:none}#board .tallwin>div img{width:100%;height:100%;object-fit:cover}

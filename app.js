@@ -2,7 +2,7 @@
 // layout(폭, 높이) -> 묶음(block)의 자리. 묶음 하나가 같은 종류의 영상 1~3칸이다.
 // 밀 때는 group(left, mid, right)이 같은 묶음이 전부 같이 돈다
 //  drawH(자리, 신호) -> SVG 글자
-function layout(aw, ah, names = []) {
+function layout(aw, ah, names = [], three = false) {
   const wide = aw > ah * 0.8;                              // 큰 화면
   const W = wide ? Math.min(aw - 80, ah * 1.35) : aw - 24, H = ah - 26, x = (aw - W) / 2, y = 14;
   const s = W * (wide ? 0.3 : 0.275), mw = W - 2 * s;      // 세로줄 폭, 가운데 폭
@@ -24,6 +24,16 @@ function layout(aw, ah, names = []) {
   for (const [zone, b] of [['hit', tv], ['pick', slate]]) {
     const G = 6, hv = (b.h - 10 - G) / 2;   // 폰은 위아래 2개, 큰 화면은 옆으로 2개. 1은 드라마, 2는 동영상과 쇼츠
     const hw = (b.w - 10 - G) / 2; for (let j = 0; j < 2; j++) if (wide) put('mid', zone + (j + 1), j, 1, b.l + 5 + j * (hw + G), b.t + 5, hw, b.h - 10, G, j ? '4px 12px 12px 4px' : '12px 4px 4px 12px', '4px'); else put('mid', zone + (j + 1), j, 1, b.l + 5, b.t + 5 + j * (hv + G), b.w - 10, hv, G, j ? '4px 4px 12px 12px' : '12px 12px 4px 4px', '4px');
+  }
+  if (three) {                                             // 세 줄: 왼쪽, 가운데, 오른쪽이 각각 한 줄로 이어진다
+    blocks.length = 0; const L = H - 2 * p, R = Math.max(2, Math.round((L + g) / (vw * 1.7 + g)));
+    for (const [group, x0] of [['left', X[0]], ['right', X[2]]]) for (let c = 0; c < C; c++) put(group, group, c, R, x0 + p + c * (vw + g), y + p, vw, L, g, cr, cr);
+    // 가운데 줄은 창 세 개(HIT, 정가운데, PICK) 뒤로 이어서 지나간다. slots는 멈췄을 때 칸의 자리
+    const x0 = X[1], y0 = tv.t, slots = [], holes = [], G = 6;
+    const win = (l, t, w, h, n, r) => { holes.push([l - x0, t - y0, w, h, r]); const hv = (h - (n - 1) * G) / n; for (let j = 0; j < n; j++) slots.push([l - x0, t - y0 + j * (hv + G), w, hv]); };
+    const ch = bar - 2 * p, cw1 = Math.min(mw, wide ? ch * 1.9 : mw), n2 = wide ? 1 : 2;
+    win(tv.l + 5, tv.t + 5, tv.w - 10, tv.h - 10, n2, 12); win(x0 + (mw - cw1) / 2, Y[1] + p, cw1, ch, 1, 10); win(slate.l + 5, slate.t + 5, slate.w - 10, slate.h - 10, n2, 12);
+    put('mid', 'mid', 0, slots.length, x0, y0, mw, Y[3] - y0, 0, '0', '9px'); Object.assign(blocks.at(-1), { slots, holes });
   }
   const mid = left + w / 2;                                // 안테나를 누르는 자리. TV 화면과 겹치지 않는다
   return { aw, ah, names, wide, X, Y, r, an, sb, tv, slate, blocks, antenna: { l: mid - 48, t: tv.t - 44, w: 96, h: 44 } };
@@ -103,17 +113,19 @@ function makeBoard(root, { feeds, names, pos = {}, onOpen, onRoom, onRest = () =
     if (el.item === v) return;
     el.item = v; el.replaceChildren(); el.setAttribute('aria-label', v?.label || v?.title || v?.hook || '영상');
     if (!v) return;
-    if (v.paint) v.paint(el, b);
+    if (v.paint) v.paint(el, b.slots ? { zone: 'hit', w: 160, step: 110, gap: 0 } : b);
     else if (v.image) { const i = new Image(); i.src = v.image; i.alt = ''; i.draggable = false; el.append(i); }
     else { const h = document.createElement('span'); h.className = 'card'; h.textContent = v.hook; el.append(h); }  // 그림이 없는 영상은 HitPick 카드
     if (!v.paint && /^(hit|pick)/.test(b.zone) && v.title) { const t = document.createElement('p'); t.textContent = v.label || v.title; el.append(t); }
   }
+  const slot = (b, s) => { const S = b.slots, n = S.length, at = i => i < 0 ? [S[0][0], S[0][1] - S[0][3] - 12, S[0][2], S[0][3]] : i >= n ? [S[n - 1][0], S[n - 1][1] + S[n - 1][3] + 12, S[n - 1][2], S[n - 1][3]] : S[i], i = Math.floor(s + 1e-6), f = Math.max(0, s - i), A = at(i), B = at(i + 1); return A.map((v, j) => v + (B[j] - v) * f); };
   function draw(g) {
     const { p, blocks } = G[g], f = Math.floor(p);
     for (const b of blocks) for (let k = f; k <= f + b.rows; k++) {
       const el = b.els[mod(k, b.rows + 1)], seen = k - p < b.rows - 0.01;
       fill(el, itemAt(g, b, k), b);
-      el.style.transform = `translate3d(0,${(k - p) * b.step}px,0)`;
+      if (b.slots) { const [x, y, w, h] = slot(b, k - p); el.style.width = w + 'px'; el.style.height = h + 'px'; el.style.transform = `translate3d(${x}px,${y}px,0)`; }
+      else el.style.transform = `translate3d(0,${(k - p) * b.step}px,0)`;
       el.tabIndex = seen ? 0 : -1; el.setAttribute('aria-hidden', !seen);
     }
     if (!G[g].spin) for (const b of blocks) b.hi = f + b.rows;
@@ -124,11 +136,13 @@ function makeBoard(root, { feeds, names, pos = {}, onOpen, onRoom, onRest = () =
   function pop(g, quick) {
     if (!big || win || drag || GROUPS.some(x => G[x].raf || G[x].spin) || !o) return;
     const b = G[g].blocks.reduce((a, c) => c.t < a.t ? c : a), v = b.got.get(G[g].p); if (!v) return;
-    const w = o.wide ? Math.min(620, o.aw * 0.5) : o.aw * 0.82, h = w * 9 / 16 + 66, cx = b.l + b.w / 2, cy = b.t + (b.step - b.gap) / 2;
+    const up = v.kind === 'short', q = b.slots?.[0] || [0, 0, b.w, b.step - b.gap], bw = q[2], cx = b.l + q[0] + bw / 2, cy = b.t + q[1] + q[3] / 2;
+    const w = (o.wide ? Math.min(620, o.aw * 0.5) : o.aw * 0.82) * (up ? o.wide ? 0.42 : 0.74 : 1), h = w * (up ? 5 / 4 : 9 / 16) + 66;
     const l = Math.max(o.X[0] + 2, Math.min(o.X[3] - w - 2, cx - w / 2)), t = o.Y[0] + 12, el = document.createElement('button');
-    el.className = 'cell win'; el.item = v; el.setAttribute('aria-label', v.label || v.title);
-    el.style.cssText = `left:${l}px;top:${t}px;width:${w}px;height:${h}px;transform-origin:${cx - l}px ${cy - t}px;--s:${b.w / w}`;
-    v.paint?.(el, { zone: 'hit', w, step: h, gap: 0 });
+    el.className = 'cell win' + (up ? ' tallwin' : ''); el.item = v; el.setAttribute('aria-label', v.label || v.title);
+    el.style.cssText = `left:${l}px;top:${t}px;width:${w}px;height:${h}px;transform-origin:${cx - l}px ${cy - t}px;--s:${bw / w}`;
+    v.paint?.(el, { zone: 'hit', w, step: h - (up ? 66 : 0), gap: 0 });
+    if (up) { el.classList.add('as'); const t = document.createElement('p'), c = document.createElement('span'), m = document.createElement('div'); c.textContent = v.label || v.title; t.append(c); m.append(el.querySelector('img')); el.append(m, t); }
     win = { el, g }; root.append(el);
     if (quick || still()) el.classList.add('up', 'now'); else { el.offsetWidth; el.classList.add('up'); }
   }
@@ -167,7 +181,7 @@ function makeBoard(root, { feeds, names, pos = {}, onOpen, onRoom, onRest = () =
 
   function build() {
     if (!root.clientWidth || !root.clientHeight) return;
-    o = layout(root.clientWidth, root.clientHeight, names);
+    o = layout(root.clientWidth, root.clientHeight, names, big);
     const keep = {}; for (const g of GROUPS) { const s = G[g]; cancelAnimationFrame(s.raf); s.raf = 0;
       if (s.spin) { s.p = s.spin.base; s.spin = null; } s.p = Math.round(s.p); s.blocks.forEach(b => { keep[b.zone + b.col] = b.got; }); s.blocks = []; }
     root.innerHTML = drawH(o, on);
@@ -175,6 +189,7 @@ function makeBoard(root, { feeds, names, pos = {}, onOpen, onRoom, onRest = () =
       const b = { ...b0, got: keep[b0.zone + b0.col] || new Map(), els: [], hi: 0 }, box = document.createElement('div');
       box.className = 'reel'; box.dataset.g = b.group; box.dataset.zone = b.zone;
       box.style.cssText = `position:absolute;overflow:hidden;left:${b.l}px;top:${b.t}px;width:${b.w}px;height:${b.h}px;border-radius:${b.radius}`;
+      if (b.slots) { box.classList.add('strip'); box.style.clipPath = `path('${b.holes.map(([x, y, w, h, r]) => `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${2 * r - w}a${r} ${r} 0 0 1 ${-r} ${-r}v${2 * r - h}a${r} ${r} 0 0 1 ${r} ${-r}z`).join('')}')`; }
       for (let j = 0; j <= b.rows; j++) { const el = document.createElement('button'); el.className = 'cell';
         el.style.cssText = `position:absolute;left:0;top:0;width:${b.w}px;height:${b.step - b.gap}px;border-radius:${b.cell}`; b.els.push(el); box.append(el); }
       root.append(box); G[b.group].blocks.push(b);
@@ -482,6 +497,11 @@ function start() {
   const z = n => shuffle(M.filter(v => v.z.includes(n))), or = (a, b) => a.length ? shuffle(a) : shuffle(b);
   const Z = { long: or(M.filter(v => !v.list), M), series: or(M.filter(v => v.list), M), star: z('star'), hit1: z('hit'), pick1: z('pick'), video: or(V, S.slice(S.length >> 1)), short: or(V.length ? S : S.slice(0, S.length >> 1), M) };
   const mix = or([...V, ...S], M), half = mix.length >> 1; Z.hit2 = mix.slice(0, half); Z.pick2 = mix.slice(half); if (V.length) { Z.hit2 = shuffle(V); Z.pick2 = shuffle(V); }
+  if (TRY) {                                                   // 세 줄: 드라마 / 드라마와 동영상 / 동영상과 쇼츠를 번갈아
+    const zip = (a, b) => !a.length ? b : !b.length ? a : Array.from({ length: 2 * Math.max(a.length, b.length) }, (_, i) => (i % 2 ? b : a)[(i >> 1) % (i % 2 ? b : a).length]);
+    const l = zip(Z.long, Z.series), m = zip(shuffle(M.filter(v => v.z.includes('hit') || v.z.includes('pick'))), shuffle(V)), r = zip(shuffle(V), shuffle(S));
+    for (const k in Z) delete Z[k]; Object.assign(Z, { left: l, mid: m.length ? m : l, right: r.length ? r : l });
+  }
   board = makeBoard($('#board'), { feeds: Z, names: [T.drama, `${T.video} · ${T.short}`], onOpen: v => go('d/' + v.id + '/'), onRoom: () => go('music/'), big: TRY });
 }
 function setup() {
