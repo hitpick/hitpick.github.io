@@ -299,7 +299,7 @@ function addMini(l) {
   }
 }
 let miniAt = null;
-const loadMini = () => miniAt ??= (async () => { const c = mem.get('mini2', null); if (c && Date.now() - c.at < 216e5) return; if (!HP.api) return; const r = await fetch(HP.api + '/mini'); if (!r.ok) throw 0; const l = await r.json(); mem.set('mini2', { at: Date.now(), l }); addMini(l); if (route?.page === 'dramas' || (route?.page === 'd' && !$('.watch, #feed'))) show(); })().catch(() => { miniAt = null; });
+const loadMini = () => miniAt ??= (async () => { const c = mem.get('mini2', null); if (c && Date.now() - c.at < 216e5) return; if (!HP.api) return; const r = await fetch(HP.api + '/mini'); if (!r.ok) throw 0; const l = await r.json(); mem.set('mini2', { at: Date.now(), l }); addMini(l); const one = route?.page === 'd' && mini(byId[route.id] || {}) && !player; if (one) auto = false; if (route?.page === 'dramas' || one || (route?.page === 'd' && !$('.watch, #feed'))) show(); })().catch(() => { miniAt = null; });
 
 // ---- 그림 ----
 const thumb = (v, small) => `https://i.ytimg.com/vi/${v.t}/${small ? 'mqdefault' : 'maxresdefault'}.jpg`;
@@ -494,6 +494,7 @@ const GAMES = [['iron-tide', 'IRON TIDE'], ['sky-drop-bombs', 'SKY DROP BOMBS']]
 const card = v => `<li><a href="${url('d/' + v.id + '/')}" data-go="d/${v.id}/"><span class="pic">${img(v)}</span><b>${esc(name(v))}</b><small>${(mini(v) ? [v.len, esc(v.ch.trim())] : [v.y || '', kind(v)]).filter(Boolean).join(' · ')}</small></a></li>`;
 const grid = l => `<ul class="grid${l.length && l.every(v => v.kind === 'short') ? ' tall' : ''}">${l.map(card).join('')}</ul>`;
 let cc = mem.get('cc', 'us'), lastCc = cc === 'tv' ? 'us' : cc;
+let hubbed = 0;
 const shelf = () => cc === 'tv' ? list('drama').sort((a, b) => name(a).localeCompare(name(b), lang)) : list('mini').filter(v => v.cc === cc && !bad.has(v.id));   // 서버가 조회수·좋아요 점수 순으로 준다
 const pickCc = c => { cc = c; if (c !== 'tv') lastCc = c; mem.set('cc', c); $('#view').innerHTML = pages.dramas(); $('#view').scrollTop = 0; };
 const search = k => `<input id="q" data-k="${k}" type="search" placeholder="${k === 'drama' ? T.find : T.find2}" aria-label="${T.search}" autocomplete="off">`;
@@ -519,7 +520,8 @@ ${actors(v).length ? `<p class="meta">${T.with} ${actors(v).map(a => `<a href="$
 <div class="act">${grow()}${subBtn()}${!HP.preview && v.v.length > 1 && v.v.length < 8 ? v.v.map((_, i) => `<button class="bt" data-part="${i}" aria-pressed="false">${T.part} ${i + 1}${lang === 'ko' ? '부' : ''}</button>`).join('') : ''}<button class="bt" data-save aria-pressed="${saved}">${saved ? T.saved : T.save}</button><button class="bt" data-share>${T.share}</button><a class="bt" target="_blank" rel="noopener" href="${watchUrl(v)}">${T.yt}</a></div>${!HP.preview && v.v.length > 7 ? `<div class="row parts">${v.v.map((_, i) => `<button class="bt" data-part="${i}" aria-pressed="false">${T.part} ${i + 1}${lang === 'ko' ? '부' : ''}</button>`).join('')}</div>` : ''}
 <h2>${T.more}</h2>${grid(near(v).slice(0, 12))}</div></article>`;
   },
-  dramas() {
+  dramas(at) {
+    const go1 = { western: 'us', korea: 'kr', china: 'cn', india: 'in', world: 'etc' }[at]; if (go1 && !hubbed) { cc = go1; hubbed = 1; }   // 나라별 주소로 들어오면 그 나라부터
     const tv = cc === 'tv', l = shelf();
     return `<div class="pad"><h1 hidden>${T.drama}</h1>${search('drama')}<div class="two"><button data-cc="${tv ? lastCc : cc}" aria-pressed="${!tv}">${T.mini}</button><button data-cc="tv" aria-pressed="${tv}">${T.tv}</button></div>${tv ? starRow() : `<div class="five">${CC.map(c => `<button data-cc="${c}" aria-pressed="${c === cc}">${T.cc[CC.indexOf(c)]}</button>`).join('')}</div>`}<div id="found">${l.length ? grid(l) : `<p class="hook">${T.soon}</p>`}</div></div>`;
   },
@@ -571,7 +573,7 @@ function setup() {
   T = HP.ui[lang]; document.documentElement.lang = lang;
   for (const v of HP.data) Object.assign(v, { paint(el, b) { paint(el, b); } });
   for (const v of HP.data) { byId[v.id] = v; v.title ||= v.ko; v.label = name(v); }
-  D = HP.data.filter(v => !hid.has(key(v)) && !v.b?.includes(HERE)); const c = mem.get('mini2', null); if (c) addMini(c.l); loadMini();
+  D = HP.data.filter(v => !hid.has(key(v)) && !v.b?.includes(HERE)); if (HP.one) addMini(HP.one); const c = mem.get('mini2', null); if (c) addMini(c.l); loadMini();
   for (const e of document.querySelectorAll('[data-t]')) e.textContent = T[e.dataset.t];
   for (const e of document.querySelectorAll('[data-l]')) e.setAttribute('aria-label', T[e.dataset.l]);
   for (const a of document.querySelectorAll('#app [data-go]')) a.href = url(a.dataset.go);
