@@ -247,13 +247,16 @@ const art = v => { const k = Object.keys(HP.art); return HP.art[k[hash(v.id) % k
 const tall = "if(this.naturalWidth<=120)this.onerror()";
 const img = v => !HP.preview && v.kind === 'short' ? `<img alt="" loading="lazy" src="${thumb(v)}" onload="${tall}" onerror="this.onload=this.onerror=null;this.src='${thumb(v, 1)}'">` : HP.preview ? `<img alt="" src="${art(v)}">` : `<img alt="" loading="lazy" src="${thumb(v, 1)}">`;
 function paint(el, b) {
-  // 그림을 자르지 않는다. 가로 그림은 통째로 위에, 제목은 그 아래. 세로 영상은 세로 칸을 채우고, 가로 칸에서는 왼쪽에 통째로 둔다
-  const v = el.item, i = new Image(), up = v.kind === 'short', flat = b.w > b.h, long = !up && b.w > b.h * 2.2, pic = document.createElement('span'); i.alt = ''; i.draggable = false;
-  el.className = 'cell ' + (up ? flat ? 'side' : 'full' : long ? 'side long' : 'top'); pic.className = 'pc'; pic.append(i); const room = b.step - b.gap - 21; if (!up && !long && b.w * 9 / 16 > room) { pic.style.cssText = `height:${room}px;aspect-ratio:auto`; i.style.objectFit = 'contain'; } el.append(pic);
-  if (!up || flat) { const t = document.createElement('p'); t.textContent = name(v); t.style.webkitLineClamp = up || long ? 4 : Math.max(1, Math.floor(((b.step - b.gap) - b.w * 9 / 16 - 8) / 16)); el.append(t); }
+  // 칸을 장면 사진으로 꽉 채우고 제목을 아래에 크게 쓴다. 드라마와 가로 동영상은 글씨가 없는 장면(shots.txt)을 쓴다
+  const v = el.item, i = new Image(), up = v.kind === 'short', flat = b.w > b.h, zoom = n => { i.style.transform = n > 1 ? `scale(${n})` : ''; }; i.alt = ''; i.draggable = false; el.append(i);
+  if (!up || flat) { const t = document.createElement('p'); t.textContent = name(v); el.append(t); }
   if (HP.preview) { i.src = art(v); return; }
-  const low = () => { i.onload = i.onerror = null; i.src = thumb(v, 1); };
-  i.onerror = low; i.onload = () => { if (i.naturalWidth <= 120) low(); }; i.src = thumb(v);
+  if (up) {
+    const low = () => { i.onload = i.onerror = null; i.src = thumb(v, 1); };
+    i.onerror = low; i.onload = () => { if (i.naturalWidth <= 120) low(); }; if (flat) { zoom(3.17 * Math.max(1, b.w / b.h * 9 / 16)); i.style.transformOrigin = '50% 40%'; } i.src = thumb(v); return;
+  }
+  const k = v.p[0], bars = v.p[1] ? 1.28 : 1, wide = Math.max(1, b.w / b.h * 9 / 16), low = () => { i.onload = i.onerror = null; zoom(Math.max(1, bars / wide)); i.src = `https://i.ytimg.com/vi/${v.t}/mq${k}.jpg`; };
+  i.onerror = low; i.onload = () => { if (i.naturalWidth <= 120) low(); }; zoom(Math.max(1, 1.345 * bars / Math.max(1, b.w / b.h * 3 / 4))); i.src = `https://i.ytimg.com/vi/${v.t}/sd${k}.jpg`;
 }
 
 // ---- 재생 ----
