@@ -257,7 +257,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const mem = { get(k, d) { try { return JSON.parse(localStorage.getItem('hp_' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('hp_' + k, JSON.stringify(v)); } catch {} } };
 const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const name = v => lang === 'ko' ? v.ko : v.title;
-const clip = v => v.kind === 'video' || v.kind === 'short', list = k => D.filter(v => k === 'drama' ? !clip(v) : v.kind === k);
+const clip = v => v.kind === 'video' || v.kind === 'short', mini = v => v.kind === 'mini', list = k => D.filter(v => k === 'drama' ? !clip(v) && !mini(v) : v.kind === k);
 const len = v => v.len.replace(/parts/, T.parts).replace(/ ?episodes/, (lang === 'ko' ? '' : ' ') + T.episodes);
 const kind = v => T[v.kind];
 const actors = v => v.cast.split(', ').filter(n => n && !/^(Web drama|KBS Drama Special)$/.test(n));
@@ -283,6 +283,23 @@ function read() {
   return { page: !a || a === 'home' ? 'home' : a, id: b };
 }
 function go(p, replace) { const u = url(p); HP.preview ? (location.hash = u.slice(1)) : (history[replace ? 'replaceState' : 'pushState']({}, '', u), show()); }
+
+// ---- 숏폼드라마: 서버가 공식 채널을 훑어 모은 완결 묶음. 서버에서 목록을 받아 6시간 기억한다 ----
+const CC = ['us', 'kr', 'cn', 'in', 'etc'];
+const KEYS = [['revenge', /reveng|betray|regret|divorc|ex-|cheat|payback|avenge/i], ['reborn', /reborn|rebirth|transmigrat|second life|time travel|travels? (back|to)/i], ['sageuk', /emperor|empress|prince|princess|ancient|general|concubine|palace|dynasty/i], ['chaebol', /ceo|billionaire|millionaire|tycoon|heir|rich|boss/i], ['baby', /bab(y|ies)|twins?|kids?|child|son\b|daughter|mom|dad|pregnan/i], ['fantasy', /vampire|werewol|wolf|alpha|luna|dragon|magic|immortal|superpower|fairy/i], ['mafia', /mafia|gangster|don\b/i], ['sports', /hockey|football|boxing|coach/i], ['martial', /kung ?fu|martial|sword|war god/i], ['school', /school|campus|college|student/i], ['romance', /marri|marry|wife|husband|love|bride|fianc|wed|kiss|dat(e|ing)/i]];
+const han = t => /[\u4e00-\u9fff]/.test(t);
+const tidy = t => { const m = han(t) && [...t.matchAll(/[【《]([^】》]+)[】》]/g)].map(x => x[1].replace(/全集|完[结結]|FULL|[\d１-９]+\s*-\s*\d+\s*集/g, '').trim()).find(x => han(x) && x.length > 1 && x.length < 30); return m || tidy2(t); };
+const tidy2 = t => t.replace(/#[^\s#]+/g, '').replace(/[【\[（(][^】\]）)]{0,40}[】\]）)]/g, '').replace(/\b(FULL MOVIE|FULL EPISODES?|FULL|ENG ?SUB|MULTI ?SUB|K-?Drama|Korean Drama|Chinese ?Drama|C-?Drama|Short ?Drama|ReelShort|DramaBox|NetShort|FlexTV|StardustTV)\b\.?/gi, '').replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '').replace(/\s*[|｜]\s*(?=[|｜]|$)/g, '').replace(/\s+([!?.,])/g, '$1').replace(/\s{2,}/g, ' ').replace(/^[\s|｜:：\-–—.!,]+|[\s|｜:：\-–—,]+$/g, '').trim();
+function addMini(l) {
+  const have = new Set(D.map(v => v.id)), names = new Set();
+  for (const [t, title, ch, cc, secs, b] of l) {
+    const id = 'm-' + t, n = tidy(title) || title, k = n.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ''); if (have.has(id) || names.has(k) || b.includes(HERE)) continue; names.add(k);
+    const h = secs / 3600 | 0, m = secs % 3600 / 60 | 0, v = { id, v: [t], list: null, t, ko: n, title: n, label: n, cast: '', y: null, z: [], en: null, len: h ? `${h}h ${m}m` : `${m}m`, kind: 'mini', cc, ch, h: {}, b, g: KEYS.filter(x => x[1].test(title)).map(x => x[0]).join(' ') || 'drama', paint(el, o) { paint(el, o); } };
+    byId[id] = v; if (!hid.has(key(v))) D.push(v);
+  }
+}
+let miniAt = null;
+const loadMini = () => miniAt ??= (async () => { const c = mem.get('mini', null); if (c && Date.now() - c.at < 216e5) return; if (!HP.api) return; const r = await fetch(HP.api + '/mini'); if (!r.ok) throw 0; const l = await r.json(); mem.set('mini', { at: Date.now(), l }); addMini(l); if (route?.page === 'dramas' || (route?.page === 'd' && !$('.watch, #feed'))) show(); })().catch(() => { miniAt = null; });
 
 // ---- 그림 ----
 const thumb = (v, small) => `https://i.ytimg.com/vi/${v.t}/${small ? 'mqdefault' : 'maxresdefault'}.jpg`;
@@ -399,7 +416,7 @@ async function play(v, n = 0) {
 }
 // 비슷한 영상: 같은 배우, 같은 종류, 비슷한 때
 const near = v => { if (clip(v)) { const l = list(v.kind), i = l.indexOf(v), r = [...l.slice(i + 1), ...l.slice(0, i)].filter(x => !bad.has(x.id)); return r.length ? r : list('drama'); } return like(v); };
-const like = v => list('drama').filter(x => x !== v && !bad.has(x.id)).map(x => [actors(x).filter(a => actors(v).includes(a)).length * 5 + x.z.filter(z => v.z.includes(z)).length * 2 + (x.kind === v.kind) * 2 - Math.abs((x.y || 2018) - (v.y || 2018)) / 5, x]).sort((a, b) => b[0] - a[0]).map(a => a[1]);
+const like = v => mini(v) ? list('mini').filter(x => x !== v && !bad.has(x.id) && x.cc === v.cc).map(x => [marks(x).filter(k => marks(v).includes(k)).length + Math.random(), x]).sort((a, b) => b[0] - a[0]).map(a => a[1]) : list('drama').filter(x => x !== v && !bad.has(x.id)).map(x => [actors(x).filter(a => actors(v).includes(a)).length * 5 + x.z.filter(z => v.z.includes(z)).length * 2 + (x.kind === v.kind) * 2 - Math.abs((x.y || 2018) - (v.y || 2018)) / 5, x]).sort((a, b) => b[0] - a[0]).map(a => a[1]);
 
 // ---- 위로 올려 넘겨 보기 (쇼츠, 동영상, 단편 드라마) ----
 // 재생기는 하나만 두고 멈춘 칸으로 옮긴다. 재생기 위에는 아무것도 덮지 않는다(유튜브 규칙)
@@ -474,9 +491,14 @@ async function songReady() {
   } catch {}
 }
 const GAMES = [['iron-tide', 'IRON TIDE'], ['sky-drop-bombs', 'SKY DROP BOMBS']];   // 형님이 만든 게임. GamePix에서 열린다
-const card = v => `<li><a href="${url('d/' + v.id + '/')}" data-go="d/${v.id}/"><span class="pic">${img(v)}</span><b>${esc(name(v))}</b><small>${[v.y || '', kind(v)].filter(Boolean).join(' · ')}</small></a></li>`;
+const card = v => `<li><a href="${url('d/' + v.id + '/')}" data-go="d/${v.id}/"><span class="pic">${img(v)}</span><b>${esc(name(v))}</b><small>${(mini(v) ? [v.len, esc(v.ch.trim())] : [v.y || '', kind(v)]).filter(Boolean).join(' · ')}</small></a></li>`;
 const grid = l => `<ul class="grid${l.length && l.every(v => v.kind === 'short') ? ' tall' : ''}">${l.map(card).join('')}</ul>`;
-const find = (k, l) => `<input id="q" data-k="${k}" type="search" placeholder="${k === 'drama' ? T.find : T.find2}" aria-label="${T.search}" autocomplete="off">${k === 'drama' ? `<div class="row"><a class="bt neon" href="${url('stars/')}" data-go="stars/">${T.stars}</a>${stars().slice(0, 12).map(a => `<a class="bt" href="${url('stars/' + slug(a) + '/')}" data-go="stars/${slug(a)}/">${esc(a)}</a>`).join('')}</div>` : ''}<div id="found">${l.length ? grid(l) : `<p class="hook">${T.soon}</p>`}</div>`;
+let cc = mem.get('cc', 'us'), lastCc = cc === 'tv' ? 'us' : cc;
+const shelf = () => cc === 'tv' ? list('drama').sort((a, b) => name(a).localeCompare(name(b), lang)) : list('mini').filter(v => v.cc === cc && !bad.has(v.id)).sort((a, b) => han(a.title) - han(b.title));
+const pickCc = c => { cc = c; if (c !== 'tv') lastCc = c; mem.set('cc', c); $('#view').innerHTML = pages.dramas(); $('#view').scrollTop = 0; };
+const search = k => `<input id="q" data-k="${k}" type="search" placeholder="${k === 'drama' ? T.find : T.find2}" aria-label="${T.search}" autocomplete="off">`;
+const starRow = () => `<div class="row"><a class="bt neon" href="${url('stars/')}" data-go="stars/">${T.stars}</a>${stars().slice(0, 12).map(a => `<a class="bt" href="${url('stars/' + slug(a) + '/')}" data-go="stars/${slug(a)}/">${esc(a)}</a>`).join('')}</div>`;
+const find = (k, l) => `${search(k)}<div id="found">${l.length ? grid(l) : `<p class="hook">${T.soon}</p>`}</div>`;
 const icon = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><path d="M9.5 7.5v9l7-4.5z"/></svg>';
 const people = () => { const m = new Map(); for (const v of D) for (const a of actors(v)) m.set(a, [...(m.get(a) || []), v]); return m; };
 // 해외에서 많이 알려진 배우부터. 앞쪽은 2026년과 2025년 해외한류실태조사, 나머지는 해외 흥행작을 보고 정했다
@@ -486,7 +508,7 @@ const stars = () => famed(people()).map(a => a[0]);
 const subBtn = () => HP.api ? `<button class="bt ${mem.get('sub', 0) ? '' : 'neon'}" data-sub>${mem.get('sub', 0) ? T.subscribed : T.subscribe}</button>` : '';
 const pages = {
   d(id) {
-    const v = byId[id]; if (!v) return pages.dramas();
+    const v = byId[id]; if (!v) return id?.startsWith('m-') && miniAt && !mem.get('mini', null) ? '<div class="pad"></div>' : pages.dramas();
     if (flows(v)) return '<div id="feed" tabindex="0"></div>';
     const saved = mem.get('save', []).includes(id), poster = HP.preview ? `<img alt="" src="${art(v)}">` : `<img alt="" src="${thumb(v, 1)}">`;
     const start = HP.preview ? `<a class="go" target="_blank" rel="noopener" href="${watchUrl(v)}">${icon}<span>${T.noplay}</span></a>` : `<button class="go" data-play aria-label="${T.play}">${icon}</button>`;
@@ -497,7 +519,10 @@ ${actors(v).length ? `<p class="meta">${T.with} ${actors(v).map(a => `<a href="$
 <div class="act">${grow()}${subBtn()}${!HP.preview && v.v.length > 1 && v.v.length < 8 ? v.v.map((_, i) => `<button class="bt" data-part="${i}" aria-pressed="false">${T.part} ${i + 1}${lang === 'ko' ? '부' : ''}</button>`).join('') : ''}<button class="bt" data-save aria-pressed="${saved}">${saved ? T.saved : T.save}</button><button class="bt" data-share>${T.share}</button><a class="bt" target="_blank" rel="noopener" href="${watchUrl(v)}">${T.yt}</a></div>${!HP.preview && v.v.length > 7 ? `<div class="row parts">${v.v.map((_, i) => `<button class="bt" data-part="${i}" aria-pressed="false">${T.part} ${i + 1}${lang === 'ko' ? '부' : ''}</button>`).join('')}</div>` : ''}
 <h2>${T.more}</h2>${grid(near(v).slice(0, 12))}</div></article>`;
   },
-  dramas: () => `<div class="pad"><h1 hidden>${T.drama}</h1>${find('drama', list('drama').sort((a, b) => name(a).localeCompare(name(b), lang)))}</div>`,
+  dramas() {
+    const tv = cc === 'tv', l = shelf();
+    return `<div class="pad"><h1 hidden>${T.drama}</h1>${search('drama')}<div class="two"><button data-cc="${tv ? lastCc : cc}" aria-pressed="${!tv}">${T.mini}</button><button data-cc="tv" aria-pressed="${tv}">${T.tv}</button></div>${tv ? starRow() : `<div class="five">${CC.map(c => `<button data-cc="${c}" aria-pressed="${c === cc}">${T.cc[CC.indexOf(c)]}</button>`).join('')}</div>`}<div id="found">${l.length ? grid(l) : `<p class="hook">${T.soon}</p>`}</div></div>`;
+  },
   videos: () => `<div class="pad"><h1 hidden>${T.video}</h1>${find('video', list('video'))}</div>`,
   shorts: () => `<div class="pad"><h1 hidden>${T.short}</h1>${find('short', list('short'))}</div>`,
   stars(id) {
@@ -531,13 +556,13 @@ function show() {
   auto = true;                                                 // 주소로 바로 들어온 첫 화면만 재생 버튼을 보여준다
 }
 function start() {
-  const ok = D.filter(v => !bad.has(v.id)), V = ok.filter(v => v.kind === 'video'), S = ok.filter(v => v.kind === 'short'), M = ok.filter(v => !clip(v));
+  const ok = D.filter(v => !bad.has(v.id)), V = ok.filter(v => v.kind === 'video'), S = ok.filter(v => v.kind === 'short'), M = ok.filter(v => !clip(v) && !mini(v)), N = shuffle(ok.filter(mini));
   const z = n => shuffle(M.filter(v => v.z.includes(n))), or = (a, b) => a.length ? shuffle(a) : shuffle(b);
   const Z = { long: or(M.filter(v => !v.list), M), series: or(M.filter(v => v.list), M), star: z('star'), hit1: z('hit'), pick1: z('pick'), video: or(V, S.slice(S.length >> 1)), short: or(V.length ? S : S.slice(0, S.length >> 1), M) };
   const mix = or([...V, ...S], M), half = mix.length >> 1; Z.hit2 = mix.slice(0, half); Z.pick2 = mix.slice(half); if (V.length) { Z.hit2 = shuffle(V); Z.pick2 = shuffle(V); }
   if (TRY) {                                                   // 세 줄: 드라마 / 드라마와 동영상 / 동영상과 쇼츠를 번갈아
     const zip = (a, b) => !a.length ? b : !b.length ? a : Array.from({ length: 2 * Math.max(a.length, b.length) }, (_, i) => (i % 2 ? b : a)[(i >> 1) % (i % 2 ? b : a).length]);
-    const l = zip(Z.long, Z.series), m = zip(shuffle(M.filter(v => v.z.includes('hit') || v.z.includes('pick'))), shuffle(V)), r = zip(shuffle(V), shuffle(S));
+    const l = zip(zip(Z.long, Z.series), N), m = zip(shuffle(M.filter(v => v.z.includes('hit') || v.z.includes('pick'))), shuffle(V)), r = zip(shuffle(V), shuffle(S));
     for (const k in Z) delete Z[k]; Object.assign(Z, { left: l, mid: m.length ? m : l, right: r.length ? r : l });
   }
   board = makeBoard($('#board'), { feeds: Z, names: [T.drama, `${T.video} · ${T.short}`], onOpen: v => go('d/' + v.id + '/'), onRoom: () => go('music/'), big: TRY, prefer });
@@ -546,7 +571,7 @@ function setup() {
   T = HP.ui[lang]; document.documentElement.lang = lang;
   for (const v of HP.data) Object.assign(v, { paint(el, b) { paint(el, b); } });
   for (const v of HP.data) { byId[v.id] = v; v.title ||= v.ko; v.label = name(v); }
-  D = HP.data.filter(v => !hid.has(key(v)) && !v.b?.includes(HERE));
+  D = HP.data.filter(v => !hid.has(key(v)) && !v.b?.includes(HERE)); const c = mem.get('mini', null); if (c) addMini(c.l); loadMini();
   for (const e of document.querySelectorAll('[data-t]')) e.textContent = T[e.dataset.t];
   for (const e of document.querySelectorAll('[data-l]')) e.setAttribute('aria-label', T[e.dataset.l]);
   for (const a of document.querySelectorAll('#app [data-go]')) a.href = url(a.dataset.go);
@@ -592,6 +617,7 @@ document.addEventListener('click', async e => {
   if (g) { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); return go(g.dataset.go); }
   const sb = e.target.closest('[data-sub]');
   if (sb) { if (mem.get('sub', 0)) return panel(); sb.disabled = true; try { await post('/sub'); mem.set('sub', {}); mark(); panel(1); } catch { sb.disabled = false; toast(T.neterr); } return; }
+  const cb = e.target.closest('[data-cc]'); if (cb) return pickCc(cb.dataset.cc);
   if (e.target.closest('[data-play]')) return feed ? feed.play() : play(v);
   const so = e.target.closest('[data-song]'); if (so) return song(+so.dataset.song);
   if (e.target.closest('[data-after]')) return feed?.next();
@@ -607,8 +633,15 @@ document.addEventListener('click', async e => {
 });
 document.addEventListener('input', e => {
   if (e.target.id !== 'q') return;
-  const q = e.target.value.trim().toLowerCase(), l = list(e.target.dataset.k).filter(v => [v.title, v.ch, v.ko, v.cast].join(' ').toLowerCase().includes(q));
+  const q = e.target.value.trim().toLowerCase(), k = e.target.dataset.k; if (k === 'drama' && !q) { const l = shelf(); $('#found').innerHTML = l.length ? grid(l) : `<p class="hook">${T.soon}</p>`; return; }
+  const l = (k === 'drama' ? [...list('drama'), ...list('mini')] : list(k)).filter(v => [v.title, v.ch, v.ko, v.cast].join(' ').toLowerCase().includes(q));
   $('#found').innerHTML = l.length ? grid(l) : `<p class="meta">${T.none}</p>`;
 });
+// 드라마 화면에서 옆으로 밀면 다음 나라
+let sx = null;
+$('#view').addEventListener('touchstart', e => { sx = route.page === 'dramas' && cc !== 'tv' && e.touches.length === 1 && !e.target.closest('.row,input') ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
+$('#view').addEventListener('touchend', e => { if (!sx) return; const dx = e.changedTouches[0].clientX - sx[0], dy = e.changedTouches[0].clientY - sx[1]; sx = null; if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.8) return; const i = CC.indexOf(cc) + (dx < 0 ? 1 : -1); if (CC[i]) pickCc(CC[i]); }, { passive: true });
 addEventListener(HP.preview ? 'hashchange' : 'popstate', show);
-setup(); show();
+setup();
+{ const m = /[?&]d=(m-[\w-]{11})/.exec(location.search); if (m) history.replaceState({}, '', url('d/' + m[1] + '/')); }
+show();
