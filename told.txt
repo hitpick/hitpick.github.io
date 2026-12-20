@@ -4,3 +4,11 @@ https://searchadvisor.naver.com/indexnow 200
 https://yandex.com/indexnow 200
 https://search.seznam.cz/indexnow 200
 https://indexnow.yep.com/indexnow 200
+hub picks-en 204
+hub picks-hi 204
+hub picks-id 204
+hub picks-ko 204
+hub rss-en 204
+hub rss-hi 204
+hub rss-id 204
+hub rss-ko 204
