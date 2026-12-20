@@ -264,10 +264,19 @@ async function api() { if (window.YT?.Player) return; const r = new Promise(ok =
 const watchUrl = (v, n = 0) => v.list ? `https://www.youtube.com/playlist?list=${v.list}` : `https://www.youtube.com/watch?v=${v.v[n]}`;
 // 크게 보기: 가로 영상을 옆으로 눕혀 폰 화면을 꽉 채운다. 버튼은 영상 밖 빈 줄에 둔다(재생기를 가리지 않는다)
 const phone = () => matchMedia('(pointer:coarse) and (max-width:1000px)').matches;
-let wideOn = false;   // 처음에는 세운 그대로. 크게 보기를 눌러야 옆으로 눕는다
+let wideOn = phone() && matchMedia('(orientation:landscape)').matches;   // 처음에는 세운 그대로. 크게 보기를 눌러야 옆으로 눕는다
 const small = '<svg class="i" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>', large = '<svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
 const bar = more => `<div class="bar"><button data-size aria-label="${T.smaller}">${small}<span>${T.smaller}</span></button>${more ? `<button data-after aria-label="${T.next}"><svg class="i" viewBox="0 0 24 24"><path d="M6 5l8 7-8 7zM18 5v14"/></svg><span>${T.after}</span></button>` : ''}</div>`;
 const size = () => { const e = $('.fp') || $('.box'), v = byId[route?.id]; e?.classList.toggle('big', !!player && wideOn && phone() && v?.kind !== 'short'); };
+/* 크게: 폰 화면 전체를 쓰고 옆으로 눕힌다. 안 되는 폰(아이폰 등)은 화면 안에서 영상만 눕힌다 */
+const full = async on => {
+  if (!phone()) return;
+  try {
+    if (!on) { if (document.fullscreenElement) await document.exitFullscreen(); return; }
+    await ($('.fp') || $('.box')).requestFullscreen({ navigationUI: 'hide' }); await screen.orientation.lock('landscape');
+  } catch {}
+};
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && phone()) { wideOn = false; size(); } });
 matchMedia('(orientation:landscape)').addEventListener('change', e => { wideOn = e.matches; size(); });   // 폰을 옆으로 돌리면 저절로 크게, 세우면 원래대로
 const grow = () => phone() ? `<button class="bt on" data-size>${T.bigger}</button>` : '';
 function stop() { clearInterval(timer); feed?.ro.disconnect(); feed = null; try { player?.destroy(); } catch {} player = null; }
@@ -278,7 +287,7 @@ async function play(v, n = 0) {
   const at = mem.get('at_' + v.id, null);
   const fail = e => { stop(); box.classList.remove('big'); if (route.id !== v.id) return; if ([100, 101, 150].includes(e?.data)) { bad.add(v.id); mem.set('bad', [...bad]); if (first) tell(v, e.data); } box.innerHTML = `<div class="fail"><strong>${T.fail}</strong><button class="bt on" data-next>${T.next}</button><a class="bt" target="_blank" rel="noopener" href="${watchUrl(v, n)}">${T.yt}</a></div>`; };
   const first = !n && !at?.n;                                  // 대표 영상만 기록한다
-  const vars = { autoplay: 1, playsinline: 1, rel: 0, hl: lang, cc_lang_pref: lang, origin: location.origin };
+  const vars = { autoplay: 1, playsinline: 1, fs: phone() ? 0 : 1, rel: 0, hl: lang, cc_lang_pref: lang, origin: location.origin };
   if (v.list) Object.assign(vars, { listType: 'playlist', list: v.list, ...(v.v.length && !at?.n ? {} : { index: at?.n || 0 }) });
   if (at && (v.list || at.n === n)) vars.start = Math.floor(at.s);
   try { await api(); } catch { return fail(); }
@@ -324,7 +333,7 @@ function makeFeed(v, begin) {
     try { await api(); } catch { p = null; holder.hidden = true; return toast(T.neterr); }
     if (feed !== me) return;
     const y = items[me.at];
-    player = p = new YT.Player(holder.firstChild, { width: '100%', height: '100%', videoId: y.v[0], playerVars: { autoplay: 1, playsinline: 1, rel: 0, hl: lang, cc_lang_pref: lang, origin: location.origin, start: Math.floor(mem.get('at_' + y.id, null)?.s || 0) }, events: {
+    player = p = new YT.Player(holder.firstChild, { width: '100%', height: '100%', videoId: y.v[0], playerVars: { autoplay: 1, playsinline: 1, fs: phone() ? 0 : 1, rel: 0, hl: lang, cc_lang_pref: lang, origin: location.origin, start: Math.floor(mem.get('at_' + y.id, null)?.s || 0) }, events: {
       onReady: () => { ready = true; size(); if (items[me.at] !== y) load(); },
       onStateChange: e => { clearInterval(timer); const c = items[me.at];
         if (e.data === 1) timer = setInterval(() => { const s = player.getCurrentTime(), d = player.getDuration(); if (s > 3) tell(c, 0); if (d > 600) mem.set('at_' + c.id, s / d > .95 ? null : { n: 0, s }); }, 4000);
@@ -482,7 +491,7 @@ document.addEventListener('click', async e => {
   if (e.target.closest('[data-play]')) return feed ? feed.play() : play(v);
   const so = e.target.closest('[data-song]'); if (so) return song(+so.dataset.song);
   if (e.target.closest('[data-after]')) return feed?.next();
-  if (e.target.closest('[data-size]')) { if (!player) { wideOn = true; return feed ? feed.play() : play(v); } wideOn = !$('.big'); return size(); }
+  if (e.target.closest('[data-size]')) { if (!player) { wideOn = true; feed ? feed.play() : play(v); return full(true); } wideOn = !$('.big'); size(); return full(wideOn); }
   if (e.target.closest('[data-next]')) return go('d/' + near(v)[0].id + '/');
   const p = e.target.closest('[data-part]'); if (p) return play(v, +p.dataset.part);
   const s = e.target.closest('[data-save]');
