@@ -34,7 +34,7 @@ h1{margin:0;font-size:26px;line-height:1.15;font-weight:800;text-wrap:balance}h2
 .bt{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);display:inline-flex;align-items:center;justify-content:center;font-weight:600}
 .bt[aria-pressed=true],.bt.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(156px,1fr));gap:16px 12px;margin:0;padding:0;list-style:none}
-.grid .pic{aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#111;display:block}.grid img{width:100%;height:100%;object-fit:cover;display:block}
+.grid li{content-visibility:auto;contain-intrinsic-size:auto 300px}.grid .pic{aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#111;display:block}.grid img{width:100%;height:100%;object-fit:cover;display:block}
 .grid b{display:block;margin-top:7px;line-height:1.3;font-weight:700}.grid small{color:var(--dim);font-size:13px}
 .who{display:grid;grid-template-columns:repeat(auto-fill,minmax(156px,1fr));gap:8px;padding:0;margin:0;list-style:none}.who a{display:flex;justify-content:space-between;align-items:center;min-height:48px;padding:0 14px;border:1px solid var(--line);border-radius:12px}.who small{color:var(--dim)}
 #q{width:100%;height:50px;border-radius:14px;border:1.5px solid #9a8bff;background:#0b0d17;padding:0 16px;font-size:17px;margin-bottom:18px}

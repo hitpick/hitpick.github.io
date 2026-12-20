@@ -299,7 +299,7 @@ function addMini(l) {
   }
 }
 let miniAt = null;
-const loadMini = () => miniAt ??= (async () => { const c = mem.get('mini', null); if (c && Date.now() - c.at < 216e5) return; if (!HP.api) return; const r = await fetch(HP.api + '/mini'); if (!r.ok) throw 0; const l = await r.json(); mem.set('mini', { at: Date.now(), l }); addMini(l); if (route?.page === 'dramas' || (route?.page === 'd' && !$('.watch, #feed'))) show(); })().catch(() => { miniAt = null; });
+const loadMini = () => miniAt ??= (async () => { const c = mem.get('mini2', null); if (c && Date.now() - c.at < 216e5) return; if (!HP.api) return; const r = await fetch(HP.api + '/mini'); if (!r.ok) throw 0; const l = await r.json(); mem.set('mini2', { at: Date.now(), l }); addMini(l); if (route?.page === 'dramas' || (route?.page === 'd' && !$('.watch, #feed'))) show(); })().catch(() => { miniAt = null; });
 
 // ---- 그림 ----
 const thumb = (v, small) => `https://i.ytimg.com/vi/${v.t}/${small ? 'mqdefault' : 'maxresdefault'}.jpg`;
@@ -494,7 +494,7 @@ const GAMES = [['iron-tide', 'IRON TIDE'], ['sky-drop-bombs', 'SKY DROP BOMBS']]
 const card = v => `<li><a href="${url('d/' + v.id + '/')}" data-go="d/${v.id}/"><span class="pic">${img(v)}</span><b>${esc(name(v))}</b><small>${(mini(v) ? [v.len, esc(v.ch.trim())] : [v.y || '', kind(v)]).filter(Boolean).join(' · ')}</small></a></li>`;
 const grid = l => `<ul class="grid${l.length && l.every(v => v.kind === 'short') ? ' tall' : ''}">${l.map(card).join('')}</ul>`;
 let cc = mem.get('cc', 'us'), lastCc = cc === 'tv' ? 'us' : cc;
-const shelf = () => cc === 'tv' ? list('drama').sort((a, b) => name(a).localeCompare(name(b), lang)) : list('mini').filter(v => v.cc === cc && !bad.has(v.id)).sort((a, b) => han(a.title) - han(b.title));
+const shelf = () => cc === 'tv' ? list('drama').sort((a, b) => name(a).localeCompare(name(b), lang)) : list('mini').filter(v => v.cc === cc && !bad.has(v.id));   // 서버가 조회수·좋아요 점수 순으로 준다
 const pickCc = c => { cc = c; if (c !== 'tv') lastCc = c; mem.set('cc', c); $('#view').innerHTML = pages.dramas(); $('#view').scrollTop = 0; };
 const search = k => `<input id="q" data-k="${k}" type="search" placeholder="${k === 'drama' ? T.find : T.find2}" aria-label="${T.search}" autocomplete="off">`;
 const starRow = () => `<div class="row"><a class="bt neon" href="${url('stars/')}" data-go="stars/">${T.stars}</a>${stars().slice(0, 12).map(a => `<a class="bt" href="${url('stars/' + slug(a) + '/')}" data-go="stars/${slug(a)}/">${esc(a)}</a>`).join('')}</div>`;
@@ -508,7 +508,7 @@ const stars = () => famed(people()).map(a => a[0]);
 const subBtn = () => HP.api ? `<button class="bt ${mem.get('sub', 0) ? '' : 'neon'}" data-sub>${mem.get('sub', 0) ? T.subscribed : T.subscribe}</button>` : '';
 const pages = {
   d(id) {
-    const v = byId[id]; if (!v) return id?.startsWith('m-') && miniAt && !mem.get('mini', null) ? '<div class="pad"></div>' : pages.dramas();
+    const v = byId[id]; if (!v) return id?.startsWith('m-') && miniAt && !mem.get('mini2', null) ? '<div class="pad"></div>' : pages.dramas();
     if (flows(v)) return '<div id="feed" tabindex="0"></div>';
     const saved = mem.get('save', []).includes(id), poster = HP.preview ? `<img alt="" src="${art(v)}">` : `<img alt="" src="${thumb(v, 1)}">`;
     const start = HP.preview ? `<a class="go" target="_blank" rel="noopener" href="${watchUrl(v)}">${icon}<span>${T.noplay}</span></a>` : `<button class="go" data-play aria-label="${T.play}">${icon}</button>`;
@@ -571,7 +571,7 @@ function setup() {
   T = HP.ui[lang]; document.documentElement.lang = lang;
   for (const v of HP.data) Object.assign(v, { paint(el, b) { paint(el, b); } });
   for (const v of HP.data) { byId[v.id] = v; v.title ||= v.ko; v.label = name(v); }
-  D = HP.data.filter(v => !hid.has(key(v)) && !v.b?.includes(HERE)); const c = mem.get('mini', null); if (c) addMini(c.l); loadMini();
+  D = HP.data.filter(v => !hid.has(key(v)) && !v.b?.includes(HERE)); const c = mem.get('mini2', null); if (c) addMini(c.l); loadMini();
   for (const e of document.querySelectorAll('[data-t]')) e.textContent = T[e.dataset.t];
   for (const e of document.querySelectorAll('[data-l]')) e.setAttribute('aria-label', T[e.dataset.l]);
   for (const a of document.querySelectorAll('#app [data-go]')) a.href = url(a.dataset.go);
