@@ -2,32 +2,19 @@
 // layout(폭, 높이) -> 묶음(block)의 자리. 묶음 하나가 같은 종류의 영상 1~3칸이다.
 // 밀 때는 group(left, mid, right)이 같은 묶음이 전부 같이 돈다
 //  drawH(자리, 신호) -> SVG 글자
-// look 'a': H는 그대로, 세 줄을 같은 폭으로. look 'b': 두 줄로 크게, 가운데 가로줄에 HIT과 PICK
-function layoutB(aw, ah, names) {
-  const wide = aw > ah * 0.8, W = wide ? Math.min(aw - 60, ah * 1.5) : aw - 12, H = ah - 26, x = (aw - W) / 2, y = 14, r = wide ? 20 : 11, mw = wide ? 60 : 24, s = (W - mw) / 2, p = wide ? 9 : 5, g = wide ? 10 : 6;
-  const vw = s - 2 * p, t = wide ? 34 : 23, X = [x, x + s, x + s + mw, x + W], blocks = [];
-  const card = vw * 9 / 16 + t, bar = wide ? H * .28 : Math.min(H * .26, ((W - 2 * p - g) / 2) * 9 / 16 + t + 22), half = (H - bar) / 2, hh = half - p - 3, Y = [y, y + half, y + half + bar, y + H];
-  const put = (group, zone, col, rows, l, t, w, h, gap) => blocks.push({ group, zone, col, rows, l, t, w, h, gap, step: (h + gap) / rows, radius: '10px', cell: '10px', look: 'b' });
-  const n = Math.max(1, Math.round((hh + g) / (card + g)));
-  put('left', 'long', 0, n, X[0] + p, y + p, vw, hh, g); put('left', 'series', 0, n, X[0] + p, Y[2] + 3, vw, hh, g);
-  put('right', 'video', 0, n, X[2] + p, y + p, vw, hh, g); const C = wide ? 3 : 1, sw = (vw - (C - 1) * g) / C; for (let c = 0; c < C; c++) put('right', 'short', c, 1, X[2] + p + c * (sw + g), Y[2] + 3, sw, hh, g);
-  const w2 = (W - 2 * p - g) / 2; put('mid', 'hit1', 0, 1, X[0] + p, Y[1] + 17, w2, bar - 20, g); put('mid', 'pick2', 0, 1, X[0] + p + w2 + g, Y[1] + 17, w2, bar - 20, g);
-  return { aw, ah, names, wide, X, Y, r, look: 'b', blocks, tags: [[X[0] + p + w2 / 2, Y[1] + 6, 'HIT'], [X[0] + p + w2 * 1.5 + g, Y[1] + 6, 'PICK']], antenna: { l: 0, t: 0, w: 0, h: 0 } };
-}
-function layout(aw, ah, names = [], look = '') {
-  if (look === 'b') return layoutB(aw, ah, names);
+function layout(aw, ah, names = []) {
   const wide = aw > ah * 0.8;                              // 큰 화면
   const W = wide ? Math.min(aw - 80, ah * 1.35) : aw - 24, H = ah - 26, x = (aw - W) / 2, y = 14;
   const s = W * (wide ? 0.3 : 0.275), mw = W - 2 * s;      // 세로줄 폭, 가운데 폭
   const bar = H * (wide ? 0.2 : 0.17), half = (H - bar) / 2;
   const X = [x, x + s, x + s + mw, x + W], Y = [y, y + half, y + half + bar, y + H];
   const r = wide ? 28 : 20, p = wide ? 11 : 7, g = 7, mid2 = wide ? 22 : 18, blocks = [];   // mid2: 세로줄의 위아래 사이
-  const put = (group, zone, col, rows, l, t, w, h, gap, radius, cell) => blocks.push({ group, zone, col, rows, l, t, w, h, gap, step: (h + gap) / rows, radius, cell, look });
+  const put = (group, zone, col, rows, l, t, w, h, gap, radius, cell) => blocks.push({ group, zone, col, rows, l, t, w, h, gap, step: (h + gap) / rows, radius, cell });
   const C = wide ? 2 : 1, vw = (s - 2 * p - (C - 1) * g) / C, hh = (H - 2 * p - mid2) / 2;    // hh: 위 묶음과 아래 묶음의 높이
-  const n = Math.max(1, Math.round((hh + g) / (vw * 1.7 + g))), m = look === 'a' ? Math.max(1, Math.floor((hh + g) / (vw * 9 / 16 + 27 + g))) : n, cr = `${Math.max(8, r - p)}px`;
+  const n = Math.max(1, Math.round((hh + g) / (vw * 1.7 + g))), cr = `${Math.max(8, r - p)}px`;
   for (const [group, left, a, b] of [['left', X[0], 'long', 'series'], ['right', X[2], 'video', 'short']]) for (let c = 0; c < C; c++) {
-    put(group, a, c, m, left + p + c * (vw + g), y + p, vw, hh, g, cr, cr);
-    put(group, b, c, b === 'short' ? n : m, left + p + c * (vw + g), y + p + hh + mid2, vw, hh, g, cr, cr);
+    put(group, a, c, n, left + p + c * (vw + g), y + p, vw, hh, g, cr, cr);
+    put(group, b, c, n, left + p + c * (vw + g), y + p + hh + mid2, vw, hh, g, cr, cr);
   }
   const k = wide ? 3 : 2, cw = (mw - (k - 1) * g) / k;
   for (let j = 0; j < k; j++) put('mid', 'star', j, 1, X[1] + j * (cw + g), Y[1] + p, cw, bar - 2 * p, g, '10px', '10px');
@@ -43,9 +30,9 @@ function layout(aw, ah, names = [], look = '') {
 }
 
 function drawH(o, signal = false) {
-  const { X, Y, r, tv, slate, an, sb } = o, B = o.look === 'b', q = (a, b, c, d) => `Q${a} ${b} ${c} ${d}`;
+  const { X, Y, r, tv, slate, an, sb } = o, q = (a, b, c, d) => `Q${a} ${b} ${c} ${d}`;
   const d = `M${X[0] + r} ${Y[0]}H${X[1] - r}${q(X[1], Y[0], X[1], Y[0] + r)}V${Y[1] - r}${q(X[1], Y[1], X[1] + r, Y[1])}H${X[2] - r}${q(X[2], Y[1], X[2], Y[1] - r)}V${Y[0] + r}${q(X[2], Y[0], X[2] + r, Y[0])}H${X[3] - r}${q(X[3], Y[0], X[3], Y[0] + r)}V${Y[3] - r}${q(X[3], Y[3], X[3] - r, Y[3])}H${X[2] + r}${q(X[2], Y[3], X[2], Y[3] - r)}V${Y[2] + r}${q(X[2], Y[2], X[2] - r, Y[2])}H${X[1] + r}${q(X[1], Y[2], X[1], Y[2] + r)}V${Y[3] - r}${q(X[1], Y[3], X[1] - r, Y[3])}H${X[0] + r}${q(X[0], Y[3], X[0], Y[3] - r)}V${Y[0] + r}${q(X[0], Y[0], X[0] + r, Y[0])}z`;
-  const mid = B ? 0 : tv.l + tv.w / 2, ay = B ? 0 : tv.t - an + 10, st = B ? 0 : slate.w / 9;
+  const mid = tv.l + tv.w / 2, ay = tv.t - an + 10, st = slate.w / 9;
   const box = b => `<rect x="${b.l}" y="${b.t}" width="${b.w}" height="${b.h}" rx="17" fill="#05060b" stroke="url(#l)" stroke-width="1.4"/>`;
   const tip = (cx, c) => signal ? `<g class="signal"><circle cx="${cx}" cy="${ay}" r="9" fill="${c}" opacity=".7" filter="url(#b2)"/><circle cx="${cx}" cy="${ay}" r="3.2" fill="#fff"/></g>` : '';
   const word = (t, cx, cy) => `<text x="${cx}" y="${cy}" text-anchor="middle" font-family="system-ui,sans-serif" font-size="${sb * 0.82}" font-weight="800" letter-spacing="1" fill="#eef2ff">${t}</text>`;
@@ -58,8 +45,8 @@ function drawH(o, signal = false) {
   <defs><linearGradient id="l" x2="1" y2=".35"><stop stop-color="#20c4ff"/><stop offset=".5" stop-color="#9a8bff"/><stop offset="1" stop-color="#ff4fc3"/></linearGradient>
   <filter id="b" x="-60%" y="-30%" width="220%" height="160%"><feGaussianBlur stdDeviation="30"/></filter><filter id="b2" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="5"/></filter></defs>
   <path d="${d}" fill="url(#l)" opacity=".42" filter="url(#b)"/><path d="${d}" fill="none" stroke="url(#l)" stroke-width="5" opacity=".7" filter="url(#b2)"/><path d="${d}" fill="#05060b" stroke="url(#l)" stroke-width="1.8"/>
-  ${head(o.names[0], X[0], X[1])}${head(o.names[1], X[2], X[3])}${B ? o.tags.map(([cx, cy, t]) => `<rect x="${cx - 30}" y="${cy - 9}" width="60" height="18" rx="10" fill="#05060b" stroke="url(#l)" stroke-width="1.4"/><text x="${cx}" y="${cy + 4.5}" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="800" letter-spacing="1" fill="#eef2ff">${t}</text>`).join('') + '</svg>' : `${box(tv)}${box(slate)}<path d="M${mid - an * 0.75} ${ay}L${mid} ${tv.t}L${mid + an * 0.75} ${ay}" fill="none" stroke="#b9b4ff" stroke-width="1.5" stroke-linecap="round"/>${tip(mid - an * 0.75, '#39c8ff')}${tip(mid + an * 0.75, '#ff6fd6')}${word('HIT', mid, ay + sb * 0.3)}
-  <g transform="translate(${slate.l} ${slate.t - sb - 4}) rotate(-5 0 ${sb})"><rect width="${slate.w}" height="${sb}" rx="3" fill="#05060b" stroke="#9a8bff"/><path d="${z}" fill="#b9b4ff" clip-path="inset(0 round 3px)"/><rect x="${slate.w / 2 - sb * 1.75}" y="0.5" width="${sb * 3.5}" height="${sb - 1}" fill="#05060b"/>${word('PICK', slate.w / 2, sb * 0.79)}</g></svg>`}`;
+  ${head(o.names[0], X[0], X[1])}${head(o.names[1], X[2], X[3])}${box(tv)}${box(slate)}<path d="M${mid - an * 0.75} ${ay}L${mid} ${tv.t}L${mid + an * 0.75} ${ay}" fill="none" stroke="#b9b4ff" stroke-width="1.5" stroke-linecap="round"/>${tip(mid - an * 0.75, '#39c8ff')}${tip(mid + an * 0.75, '#ff6fd6')}${word('HIT', mid, ay + sb * 0.3)}
+  <g transform="translate(${slate.l} ${slate.t - sb - 4}) rotate(-5 0 ${sb})"><rect width="${slate.w}" height="${sb}" rx="3" fill="#05060b" stroke="#9a8bff"/><path d="${z}" fill="#b9b4ff" clip-path="inset(0 round 3px)"/><rect x="${slate.w / 2 - sb * 1.75}" y="0.5" width="${sb * 3.5}" height="${sb - 1}" fill="#05060b"/>${word('PICK', slate.w / 2, sb * 0.79)}</g></svg>`;
 }
 
 // 첫 화면을 움직이는 코드. 밀기, 슬롯머신, H 버튼, 되돌리기
@@ -75,7 +62,7 @@ const MAX = 12, TAP = 10, SWIPE = 24;                      // 한 번에 최대 
 const mod = (a, n) => ((a % n) + n) % n;
 const still = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 
-function makeBoard(root, { feeds, names, look, pos = {}, onOpen, onRoom, onRest = () => {} }) {
+function makeBoard(root, { feeds, names, pos = {}, onOpen, onRoom, onRest = () => {} }) {
   let o, on = false, drag = null, wheelAt = 0, rest = 0;
   const G = Object.fromEntries(GROUPS.map(g => [g, { p: 0, blocks: [], raf: 0, spin: null }]));
   // 줄마다 나올 차례. skip: 다른 자리에 이미 보여서 잠깐 미룬 것
@@ -162,7 +149,7 @@ function makeBoard(root, { feeds, names, look, pos = {}, onOpen, onRoom, onRest 
 
   function build() {
     if (!root.clientWidth || !root.clientHeight) return;
-    o = layout(root.clientWidth, root.clientHeight, names, look);
+    o = layout(root.clientWidth, root.clientHeight, names);
     const keep = {}; for (const g of GROUPS) { const s = G[g]; cancelAnimationFrame(s.raf); s.raf = 0;
       if (s.spin) { s.p = s.spin.base; s.spin = null; } s.p = Math.round(s.p); s.blocks.forEach(b => { keep[b.zone + b.col] = b.got; }); s.blocks = []; }
     root.innerHTML = drawH(o, on);
@@ -180,10 +167,10 @@ function makeBoard(root, { feeds, names, look, pos = {}, onOpen, onRoom, onRest 
   }
 
   // 손가락이 어느 줄에 있나. 칸 밖이나 틈이어도 그 줄로 본다
-  const groupAt = (x, y) => { const q = root.getBoundingClientRect(), r = x - q.left, h = y - q.top; if (o.look === 'b' && h > o.Y[1] && h < o.Y[2]) return 'mid'; return r < o.X[1] ? 'left' : r > o.X[2] ? 'right' : 'mid'; };
+  const groupAt = x => { const r = x - root.getBoundingClientRect().left; return r < o.X[1] ? 'left' : r > o.X[2] ? 'right' : 'mid'; };
   root.addEventListener('pointerdown', e => {
     if (drag || e.button || e.target.closest('.antenna')) return;
-    const g = groupAt(e.clientX, e.clientY), s = G[g]; if (s.spin) return;
+    const g = groupAt(e.clientX), s = G[g]; if (s.spin) return;
     const moving = !!s.raf; cancelAnimationFrame(s.raf); s.raf = 0; clearTimeout(rest);
     drag = { id: e.pointerId, g, y0: e.clientY, p0: s.p, step: s.blocks[0].step, cell: moving ? null : e.target.closest('.cell'), far: 0, log: [[e.timeStamp, e.clientY]] };
     try { root.setPointerCapture(e.pointerId); } catch {}
@@ -207,7 +194,7 @@ function makeBoard(root, { feeds, names, look, pos = {}, onOpen, onRoom, onRest 
   root.addEventListener('pointerup', up); root.addEventListener('pointercancel', up);
   root.addEventListener('click', e => { const c = e.target.closest('.cell'); if (e.detail === 0 && c?.item) onOpen?.(c.item, c); });   // 키보드로 누를 때
   root.addEventListener('keydown', e => { const r = e.target.closest?.('.reel'), n = { ArrowUp: -1, ArrowDown: 1 }[e.key]; if (r && n) { e.preventDefault(); move(r.dataset.g, n); } });
-  root.addEventListener('wheel', e => { e.preventDefault(); if (e.timeStamp - wheelAt < 140 || !e.deltaY) return; wheelAt = e.timeStamp; move(groupAt(e.clientX, e.clientY), Math.sign(e.deltaY)); }, { passive: false });
+  root.addEventListener('wheel', e => { e.preventDefault(); if (e.timeStamp - wheelAt < 140 || !e.deltaY) return; wheelAt = e.timeStamp; move(groupAt(e.clientX), Math.sign(e.deltaY)); }, { passive: false });
   const ro = new ResizeObserver(build); ro.observe(root);
   return {
     spin, move,
@@ -258,14 +245,16 @@ function go(p, replace) { const u = url(p); HP.preview ? (location.hash = u.slic
 const thumb = (v, small) => `https://i.ytimg.com/vi/${v.t}/${small ? 'mqdefault' : 'maxresdefault'}.jpg`;
 const art = v => { const k = Object.keys(HP.art); return HP.art[k[hash(v.id) % k.length]]; };
 const tall = "if(this.naturalWidth<=120)this.onerror()";
-const img = v => !HP.preview && v.kind === 'short' ? `<img alt="" loading="lazy" src="${thumb(v)}" onload="${tall}" onerror="this.onload=this.onerror=null;this.src='${thumb(v, 1)}'">` : HP.preview ? `<img alt="" src="${art(v)}">` : `<img alt="" loading="lazy" src="${thumb(v, 1)}">`;
+const img = v => !HP.preview ? `<img alt="" loading="lazy" src="${thumb(v)}" onload="${tall}" onerror="this.onload=this.onerror=null;this.src='${thumb(v, 1)}'">` : HP.preview ? `<img alt="" src="${art(v)}">` : '';
 function paint(el, b) {
-  // 유튜브 썸네일로 칸을 꽉 채우고 제목을 그림 위에 굵게 쓴다
-  const v = el.item, i = new Image(), up = v.kind === 'short', flat = b.w > b.h; i.alt = ''; i.draggable = false; el.append(i); el.classList.remove('as');
+  // 유튜브 썸네일로 칸을 꽉 채우고 제목을 그림 위에 굵게 쓴다. HIT과 PICK은 썸네일을 자르지 않고 제목을 아래에 쓴다
+  const v = el.item, i = new Image(), h = b.step - b.gap, ratio = b.w / h, up = v.kind === 'short', flat = ratio > 1, whole = !up && /^(hit|pick)/.test(b.zone) && ratio > 1.05 && ratio < 1.9;
+  i.alt = ''; i.draggable = false; el.append(i); el.classList.toggle('as', whole);
   if (!up || flat) { const t = document.createElement('p'), q = document.createElement('span'); q.textContent = name(v); t.append(q); el.append(t); }
+  if (whole) i.style.height = Math.min(b.w * 9 / 16 * 1.06, h - 23) + 'px';
   if (HP.preview) { i.src = art(v); return; }
   const low = () => { i.onload = i.onerror = null; i.src = thumb(v, 1); }; i.onerror = low; i.onload = () => { if (i.naturalWidth <= 120) low(); };
-  if (up) { i.style.transform = `scale(${flat ? 3.17 * Math.max(1, b.w / b.h * 9 / 16) : Math.max(1, ratio * 16 / 9)})`; if (flat) i.style.transformOrigin = '50% 40%'; }
+  if (up) { i.style.transform = `scale(${flat ? 3.17 * Math.max(1, ratio * 9 / 16) : Math.max(1, ratio * 16 / 9)})`; if (flat) i.style.transformOrigin = '50% 40%'; }
   i.src = thumb(v);
 }
 
@@ -396,7 +385,6 @@ ${actors(v).length ? `<p class="meta">${T.with} ${actors(v).map(a => `<a href="$
   music: () => `<div class="pad"><h1>${T.music}</h1><p class="hook">${T.soon}</p></div>`,
   games: () => `<div class="pad"><h1>${T.game}</h1><ul class="games">${GAMES.map(([s, n], i) => `<li><a href="https://www.gamepix.com/play/${s}" target="_blank" rel="noopener"><img alt="" src="https://img.gamepix.com/games/${s}/cover/${s}.png?w=640&ar=16:10"><b>${n}</b><p>${T.games[i]}</p><span class="bt neon">${T.playgame}</span></a></li>`).join('')}</ul></div>`
 };
-const LOOK = /[?&]look=([ab])/.exec(location.search)?.[1] || '';
 let auto = false;
 function show() {
   stop(); route = read(); if (!pages[route.page] && route.page !== 'home') route = { page: 'home' };
@@ -415,7 +403,7 @@ function start() {
   const z = n => shuffle(M.filter(v => v.z.includes(n))), or = (a, b) => a.length ? shuffle(a) : shuffle(b);
   const Z = { long: or(M.filter(v => !v.list), M), series: or(M.filter(v => v.list), M), star: z('star'), hit1: z('hit'), pick1: z('pick'), video: or(V, S.slice(S.length >> 1)), short: or(V.length ? S : S.slice(0, S.length >> 1), M) };
   const mix = or([...V, ...S], M), half = mix.length >> 1; Z.hit2 = mix.slice(0, half); Z.pick2 = mix.slice(half); if (V.length) { Z.hit2 = shuffle(V); Z.pick2 = shuffle(V); }
-  board = makeBoard($('#board'), { feeds: Z, look: LOOK, names: [T.drama, `${T.video} · ${T.short}`], onOpen: v => go('d/' + v.id + '/'), onRoom: () => go('music/') });
+  board = makeBoard($('#board'), { feeds: Z, names: [T.drama, `${T.video} · ${T.short}`], onOpen: v => go('d/' + v.id + '/'), onRoom: () => go('music/') });
 }
 function setup() {
   T = HP.ui[lang]; document.documentElement.lang = lang;
