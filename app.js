@@ -519,7 +519,7 @@ async function song(i, tap) {
   const r = mq[i], b = $('.mp'), my = ++songOn; if (!r || !b) return; mi = i; markSong(); size(); $('.mpw').classList.add('go1'); $('.mr b').textContent = r[1]; $('.mr').classList.toggle('sc1', mine1(r)); clearInterval(timer); const live = () => my === songOn && b.isConnected;
   mem.set('mseen', [r, ...mem.get('mseen', []).filter(x => x[0] !== r[0])].slice(0, 100));
   if (mine1(r)) { b.dataset.on = 'sc'; try { myt?.pauseVideo?.(); } catch {} scWant = r[0]; return scGo(); }
-  b.dataset.on = 'yt'; scWant = 0; if (tap) { if (!r[4]) setFit('tall'); else start1(false); } try { scW?.pause(); } catch {}
+  b.dataset.on = 'yt'; scWant = 0; if (tap) { if (!r[4]) setFit('tall'); else { anew = true; start1(false); } } try { scW?.pause(); } catch {}
   if (myt) { if (mytOk) myt.loadVideoById(r[0]); return; }
   try { await api(); } catch { opening = false; size(); return toast(T.neterr); }
   if (!live()) return;
