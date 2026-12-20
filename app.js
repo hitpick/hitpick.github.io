@@ -22,9 +22,8 @@ function layout(aw, ah, names = []) {
   const tv = { l: left, t: y + an, w, h: Y[1] - gap - y - an };
   const top = Y[2] + gap + sb + (wide ? 18 : 12), slate = { l: left, t: top, w, h: Y[3] - top };
   for (const [zone, b] of [['hit', tv], ['pick', slate]]) {
-    const G = 6, hw = (b.w - 10 - G) / 2, hv = (b.h - 10 - G) / 2;   // 폰은 위아래 2개, 큰 화면은 옆으로 2개. 1은 드라마, 2는 동영상과 쇼츠
-    for (let j = 0; j < 2; j++) if (wide) put('mid', zone + (j + 1), j, 1, b.l + 5 + j * (hw + G), b.t + 5, hw, b.h - 10, G, j ? '4px 12px 12px 4px' : '12px 4px 4px 12px', '4px');
-    else put('mid', zone + (j + 1), j, 1, b.l + 5, b.t + 5 + j * (hv + G), b.w - 10, hv, G, j ? '4px 4px 12px 12px' : '12px 12px 4px 4px', '4px');
+    const G = 6, hv = (b.h - 10 - G) / 2;   // 위아래 2개. 1은 드라마, 2는 동영상과 쇼츠
+    for (let j = 0; j < 2; j++) put('mid', zone + (j + 1), j, 1, b.l + 5, b.t + 5 + j * (hv + G), b.w - 10, hv, G, j ? '4px 4px 12px 12px' : '12px 12px 4px 4px', '4px');
   }
   const mid = left + w / 2;                                // 안테나를 누르는 자리. TV 화면과 겹치지 않는다
   return { aw, ah, names, wide, X, Y, r, an, sb, tv, slate, blocks, antenna: { l: mid - 48, t: tv.t - 44, w: 96, h: 44 } };
@@ -249,9 +248,9 @@ const tall = "if(this.naturalWidth<=120)this.onerror()";
 const img = v => !HP.preview && v.kind === 'short' ? `<img alt="" loading="lazy" src="${thumb(v)}" onload="${tall}" onerror="this.onload=this.onerror=null;this.src='${thumb(v, 1)}'">` : HP.preview ? `<img alt="" src="${art(v)}">` : `<img alt="" loading="lazy" src="${thumb(v, 1)}">`;
 function paint(el, b) {
   // 그림을 자르지 않는다. 가로 그림은 통째로 위에, 제목은 그 아래. 세로 영상은 세로 칸을 채우고, 가로 칸에서는 왼쪽에 통째로 둔다
-  const v = el.item, i = new Image(), up = v.kind === 'short', flat = b.w > b.h, pic = document.createElement('span'); i.alt = ''; i.draggable = false;
-  el.className = 'cell ' + (up ? flat ? 'side' : 'full' : 'top'); pic.className = 'pc'; pic.append(i); el.append(pic);
-  if (!up || flat) { const t = document.createElement('p'); t.textContent = name(v); t.style.webkitLineClamp = up ? 4 : Math.max(1, Math.floor(((b.step - b.gap) - b.w * 9 / 16 - 8) / 16)); el.append(t); }
+  const v = el.item, i = new Image(), up = v.kind === 'short', flat = b.w > b.h, long = !up && b.w > b.h * 2.2, pic = document.createElement('span'); i.alt = ''; i.draggable = false;
+  el.className = 'cell ' + (up ? flat ? 'side' : 'full' : long ? 'side long' : 'top'); pic.className = 'pc'; pic.append(i); el.append(pic);
+  if (!up || flat) { const t = document.createElement('p'); t.textContent = name(v); t.style.webkitLineClamp = up || long ? 4 : Math.max(1, Math.floor(((b.step - b.gap) - b.w * 9 / 16 - 8) / 16)); el.append(t); }
   if (HP.preview) { i.src = art(v); return; }
   const low = () => { i.onload = i.onerror = null; i.src = thumb(v, 1); };
   i.onerror = low; i.onload = () => { if (i.naturalWidth <= 120) low(); }; i.src = thumb(v);
