@@ -14,3 +14,8 @@ jobs:
       - run: |
           git config user.name hitpick && git config user.email hitpick@users.noreply.github.com
           git add mini.json && git commit -qm "drama list" && git push -q || true
+      - run: |
+          K=5f0c9a7e31d84b62a9e4c7d108b35f26; H=hitpick.github.io
+          curl -fsS https://$H/sitemap.xml | grep -o '<loc>[^<]*' | sed 's/<loc>//' | jq -R . | jq -s --arg k $K --arg h $H '{host:$h,key:$k,keyLocation:("https://"+$h+"/"+$k+".txt"),urlList:.}' > b.json
+          curl -sS -o /dev/null -w '%{http_code}' -X POST -H 'content-type: application/json; charset=utf-8' --data @b.json https://www.bing.com/indexnow > bing.txt; cat bing.txt
+          git add bing.txt && git commit -qm "bing $(cat bing.txt)" && git push -q || true
