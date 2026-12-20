@@ -99,12 +99,12 @@ function makeBoard(root, { feeds, pos = {}, onOpen, onRoom, onRest = () => {} })
 
   function fill(el, v, b) {
     if (el.item === v) return;
-    el.item = v; el.replaceChildren(); el.setAttribute('aria-label', v?.title || v?.hook || '영상');
+    el.item = v; el.replaceChildren(); el.setAttribute('aria-label', v?.label || v?.title || v?.hook || '영상');
     if (!v) return;
     if (v.paint) v.paint(el, b);
     else if (v.image) { const i = new Image(); i.src = v.image; i.alt = ''; i.draggable = false; el.append(i); }
     else { const h = document.createElement('span'); h.className = 'card'; h.textContent = v.hook; el.append(h); }  // 그림이 없는 영상은 HitPick 카드
-    if ((b.zone === 'hit' || b.zone === 'pick') && v.title) { const t = document.createElement('p'); t.textContent = v.title; el.append(t); }
+    if ((b.zone === 'hit' || b.zone === 'pick') && v.title) { const t = document.createElement('p'); t.textContent = v.label || v.title; el.append(t); }
   }
   function draw(g) {
     const { p, blocks } = G[g], f = Math.floor(p);
@@ -321,7 +321,7 @@ function start() {
 function setup() {
   T = HP.ui[lang]; document.documentElement.lang = lang;
   for (const v of D = HP.data) Object.assign(v, { paint(el, b) { paint(el, b); } });
-  for (const v of D) { byId[v.id] = v; v.title ||= v.ko; }
+  for (const v of D) { byId[v.id] = v; v.title ||= v.ko; v.label = name(v); }
   for (const e of document.querySelectorAll('[data-t]')) e.textContent = T[e.dataset.t];
   for (const e of document.querySelectorAll('[data-l]')) e.setAttribute('aria-label', T[e.dataset.l]);
   for (const a of document.querySelectorAll('#app [data-go]')) a.href = url(a.dataset.go);
