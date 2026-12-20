@@ -1,0 +1,6 @@
+pages 2392
+https://www.bing.com/indexnow 200
+https://searchadvisor.naver.com/indexnow 200
+https://yandex.com/indexnow 200
+https://search.seznam.cz/indexnow 200
+https://indexnow.yep.com/indexnow 200
