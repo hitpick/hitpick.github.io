@@ -17,11 +17,11 @@ function layoutB(aw, ah, names) {
 function layout(aw, ah, names = [], look = '') {
   if (look === 'b') return layoutB(aw, ah, names);
   const wide = aw > ah * 0.8;                              // 큰 화면
-  const W = wide ? Math.min(aw - 80, ah * 1.35) : aw - 12, H = ah - 26, x = (aw - W) / 2, y = 14;
-  const s = W * (wide ? 0.3 : look === 'a' ? 0.335 : 0.31), mw = W - 2 * s;      // 세로줄 폭, 가운데 폭
+  const W = wide ? Math.min(aw - 80, ah * 1.35) : aw - 24, H = ah - 26, x = (aw - W) / 2, y = 14;
+  const s = W * (wide ? 0.3 : 0.275), mw = W - 2 * s;      // 세로줄 폭, 가운데 폭
   const bar = H * (wide ? 0.2 : 0.17), half = (H - bar) / 2;
   const X = [x, x + s, x + s + mw, x + W], Y = [y, y + half, y + half + bar, y + H];
-  const r = wide ? 28 : 20, p = wide ? 10 : 5, g = wide ? 8 : 6, mid2 = wide ? 22 : 18, blocks = [];   // mid2: 세로줄의 위아래 사이
+  const r = wide ? 28 : 20, p = wide ? 11 : 7, g = 7, mid2 = wide ? 22 : 18, blocks = [];   // mid2: 세로줄의 위아래 사이
   const put = (group, zone, col, rows, l, t, w, h, gap, radius, cell) => blocks.push({ group, zone, col, rows, l, t, w, h, gap, step: (h + gap) / rows, radius, cell, look });
   const C = wide ? 2 : 1, vw = (s - 2 * p - (C - 1) * g) / C, hh = (H - 2 * p - mid2) / 2;    // hh: 위 묶음과 아래 묶음의 높이
   const n = Math.max(1, Math.round((hh + g) / (vw * 1.7 + g))), m = look === 'a' ? Math.max(1, Math.floor((hh + g) / (vw * 9 / 16 + 27 + g))) : n, cr = `${Math.max(8, r - p)}px`;
@@ -31,7 +31,7 @@ function layout(aw, ah, names = [], look = '') {
   }
   const k = wide ? 3 : 2, cw = (mw - (k - 1) * g) / k;
   for (let j = 0; j < k; j++) put('mid', 'star', j, 1, X[1] + j * (cw + g), Y[1] + p, cw, bar - 2 * p, g, '10px', '10px');
-  const gap = wide ? 20 : look === 'a' ? 5 : 7, an = wide ? 46 : 32, sb = wide ? 20 : 15, left = X[1] + gap, w = mw - 2 * gap;
+  const gap = wide ? 20 : 10, an = wide ? 46 : 32, sb = wide ? 20 : 15, left = X[1] + gap, w = mw - 2 * gap;
   const tv = { l: left, t: y + an, w, h: Y[1] - gap - y - an };
   const top = Y[2] + gap + sb + (wide ? 18 : 12), slate = { l: left, t: top, w, h: Y[3] - top };
   for (const [zone, b] of [['hit', tv], ['pick', slate]]) {
