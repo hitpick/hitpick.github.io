@@ -269,6 +269,7 @@ let wideOn = false;   // 처음에는 세운 그대로. 크게 보기를 눌러�
 const small = '<svg class="i" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>', large = '<svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
 const bar = more => `<div class="bar"><button data-size aria-label="${T.smaller}">${small}<span>${T.smaller}</span></button>${more ? `<button data-after aria-label="${T.next}"><svg class="i" viewBox="0 0 24 24"><path d="M6 5l8 7-8 7zM18 5v14"/></svg><span>${T.after}</span></button>` : ''}</div>`;
 const size = () => { const e = $('.fp') || $('.box'), v = byId[route?.id]; e?.classList.toggle('big', !!player && wideOn && phone() && v?.kind !== 'short'); };
+matchMedia('(orientation:landscape)').addEventListener('change', e => { wideOn = e.matches; size(); });   // 폰을 옆으로 돌리면 저절로 크게, 세우면 원래대로
 const grow = () => phone() ? `<button class="bt on" data-size>${T.bigger}</button>` : '';
 function stop() { clearInterval(timer); feed?.ro.disconnect(); feed = null; try { player?.destroy(); } catch {} player = null; }
 async function play(v, n = 0) {
