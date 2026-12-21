@@ -450,7 +450,7 @@ const shuffle = a => { a = [...a]; for (let i = a.length; i-- > 1;) { const j = 
 const slide = v => { const saved = mem.get('save', []).includes(v.id);
   return `<section class="sl ${v.kind === 'short' ? 'up' : 'wide'}"><div class="st"><div class="fb"><img alt="" loading="lazy" src="${thumb(v)}" onload="${tall}" onerror="this.onload=this.onerror=null;this.src='${thumb(v, 1)}'"><button class="go" data-play aria-label="${T.play}">${icon}</button></div></div>${line}
 <div class="in"><div><h1>${esc(name(v))}</h1>${v.h[lang] ? `<p class="say">${esc(v.h[lang])}</p>` : ''}<p class="meta">${[clip(v) ? '' : v.y, len(v), esc(v.ch)].filter(Boolean).join(' · ')}</p></div>${subBtn()}</div>
-<div class="side"><button data-save aria-pressed="${saved}"><svg class="i" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4.500L6 21z"/></svg><span>${saved ? T.saved : T.save}</span></button><button data-share><svg class="i" viewBox="0 0 24 24"><path d="M4 12v7h16v-7M12 15V3M8 7l4-4 4 4"/></svg><span>${T.share}</span></button><a target="_blank" rel="noopener" href="${watchUrl(v)}"><svg class="i" viewBox="0 0 24 24"><rect x="2.500" y="5" width="19" height="14" rx="4"/><path d="M10 9v6l5-3z"/></svg><span>YouTube</span></a>${!phone() || v.kind !== 'short' ? '' : `<button data-after class="nx"><svg class="i" viewBox="0 0 24 24"><path d="M5 8l7 7 7-7M5 18h14"/></svg><span>${T.after}</span></button>`}${!phone() ? '' : v.kind === 'short' ? `<button data-size class="sz">${small}${large}<span class="s1">${T.smaller}</span><span class="s2">${T.bigger}</span></button>` : `<button data-size>${large}<span>${T.sidefit}</span></button>`}</div></section>`; };
+<div class="side"><a href="${url('search/')}" data-go="search/"><svg class="i" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><span>${T.search}</span></a><button data-save aria-pressed="${saved}"><svg class="i" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4.500L6 21z"/></svg><span>${saved ? T.saved : T.save}</span></button><button data-share><svg class="i" viewBox="0 0 24 24"><path d="M4 12v7h16v-7M12 15V3M8 7l4-4 4 4"/></svg><span>${T.share}</span></button><a target="_blank" rel="noopener" href="${watchUrl(v)}"><svg class="i" viewBox="0 0 24 24"><rect x="2.500" y="5" width="19" height="14" rx="4"/><path d="M10 9v6l5-3z"/></svg><span>YouTube</span></a>${!phone() || v.kind !== 'short' ? '' : `<button data-after class="nx"><svg class="i" viewBox="0 0 24 24"><path d="M5 8l7 7 7-7M5 18h14"/></svg><span>${T.after}</span></button>`}${!phone() ? '' : v.kind === 'short' ? `<button data-size class="sz">${small}${large}<span class="s1">${T.smaller}</span><span class="s2">${T.bigger}</span></button>` : `<button data-size>${large}<span>${T.sidefit}</span></button>`}</div></section>`; };
 function makeFeed(v, begin) {
   const el = $('#feed'), pool = () => list(clip(v) ? v.kind : 'drama').filter(x => flows(x) && !bad.has(x.id)), items = [];
   const add = l => { items.push(...l); el.insertAdjacentHTML('beforeend', l.map(slide).join('')); };
@@ -611,7 +611,7 @@ ${v.by ? `<p class="meta">${esc(v.by)}</p>` : ''}<p class="meta">YouTube · ${es
     if (id) { const a = [...m.keys()].find(n => slug(n) === id); if (a) return `<div class="pad"><h1>${esc(a)}</h1><h2></h2>${grid(m.get(a))}</div>`; }
     return `<div class="pad"><h1>${T.stars}</h1><h2></h2><ul class="who">${famed(m).map(([a, l]) => `<li><a href="${url('stars/' + slug(a) + '/')}" data-go="stars/${slug(a)}/">${esc(a)}<small>${l.length}</small></a></li>`).join('')}</ul></div>`;
   },
-  search: () => pages.dramas(),
+  search: () => `<div class="pad sr"><h1 hidden>${T.search}</h1><input id="q" data-k="all" type="search" placeholder="${T.findall}" aria-label="${T.search}" autocomplete="off"><div id="found"></div></div>`,
   my() {
     return `<div class="pad"><h1 hidden>${T.my}</h1><div id="room"></div>${HP.api ? `<div class="act">${subBtn()}</div>` : ''}<h2>${T.about}</h2><p class="meta">${T.abouttext}</p><p class="meta"><a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube Terms</a> &nbsp; <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy</a>${HP.api ? ` &nbsp; <a href="${url('privacy/')}" data-go="privacy/">${T.privacy}</a>` : ''}</p></div>`;
   },
@@ -628,9 +628,10 @@ function show() {
   $('#board').hidden = !home; view.hidden = home;
   if (home) { view.innerHTML = ''; if (!board) start(); } else { view.innerHTML = pages[route.page](route.id); view.scrollTop = 0; }
   if (auto || HP.preview) document.title = route.page === 'd' && byId[route.id] ? `${name(byId[route.id])} | HitPick` : 'HitPick';
-  document.querySelectorAll('nav [data-go],.go2 a').forEach(a => a.toggleAttribute('aria-current', a.dataset.go === ({ stars: 'dramas', search: 'dramas', movies: 'dramas', d: { video: 'videos', short: 'shorts' }[byId[route.id]?.kind] || 'dramas' }[route.page] || route.page) + '/'));
+  document.querySelectorAll('nav [data-go],.go2 a,.sb').forEach(a => a.toggleAttribute('aria-current', a.dataset.go === ({ stars: 'dramas', movies: 'dramas', d: { video: 'videos', short: 'shorts' }[byId[route.id]?.kind] || 'dramas' }[route.page] || route.page) + '/'));
   const flow = route.page === 'd' && flows(byId[route.id]); $('#app').classList.toggle('flow', flow);
   if (route.page === 'music') { musicDraw(); songReady(); }
+  if (route.page === 'search') { $('#q')?.focus(); Promise.all([loadSongs().catch(() => {}), loadMini()]).then(() => { const i = $('#q'); if (i?.dataset.k === 'all' && i.value.trim()) findAll(i.value.trim().toLowerCase()); }); }
   if (route.page === 'my') roomDraw();
   if (flow) makeFeed(byId[route.id], auto);
   else if (route.page === 'd' && auto && !HP.preview && byId[route.id]) play(byId[route.id]);
@@ -723,9 +724,26 @@ document.addEventListener('click', async e => {
     try { if (navigator.share && !HP.preview) return await navigator.share({ title: name(v), text: v.h[lang], url: u }); await navigator.clipboard.writeText(u); toast(T.copied); } catch {}
   }
 });
+// 전체 검색: 어느 화면에서든 위쪽 돋보기로 들어온다. 드라마·영화·숏폼, 영상, 쇼츠, 음악, 게임을 한 번에 찾는다
+const has = (q, ...a) => a.join(' ').toLowerCase().includes(q);
+const allSongs = () => { const m = new Map(); for (const r of OURS) m.set(sid(r), [r, 'Choi Seven', '최세븐 AI']); if (songs) for (const k of ['v', 'a']) for (const c in songs[k]) for (const r of songs[k][c]) if (!m.has(r[0]) && !bad.has('y-' + r[0]) && !r[5]?.includes(HERE)) m.set(r[0], [r, SINGN[c], SINGW[c]]); return [...m.values()]; };
+const SINGW = { so: 'Sohyang 소향 सोह्यांग', en: 'English pop', ko: '한국 Korea K-pop', in: 'India भारत Hindi', cn: 'China 中国 Chinese' };
+const songLink = ([r, c]) => `<li><a class="tn" href="${url('music/' + sid(r) + '/')}" data-go="music/${sid(r)}/"><span class="pic"><img alt="" loading="lazy" src="${songPic(r)}"></span><span><b>${r[3] ? '<em>AI</em>' : ''}${esc(r[1])}</b><small>${esc(r[2] || c)}</small></span></a></li>`;
+function findAll(q) {
+  const b = $('#found'); if (!b) return; if (!q) { b.innerHTML = ''; return; }
+  if (!songs) loadSongs().then(() => { const i = $('#q'); if (i?.dataset.k === 'all') findAll(i.value.trim().toLowerCase()); }, () => {});
+  const hit = v => has(q, v.title, v.ch, v.ko, v.cast, v.by || '', name(v));
+  const parts = [[T.drama, [...list('drama'), ...list('film'), ...list('mini')].filter(v => hit(v) && !bad.has(v.id))], [T.video, list('video').filter(hit)], [T.short, list('short').filter(hit)]];
+  const ms = allSongs().filter(([r, c, w]) => has(q, r[1], r[2], c, w || '')), gs = GAMES.filter(([, n]) => has(q, n));
+  const html = parts.filter(p => p[1].length).map(([t, l]) => `<h2>${t}</h2>${grid(l.slice(0, 60))}`).join('')
+    + (ms.length ? `<h2>${T.music}</h2><ol class="ms">${ms.slice(0, 60).map(songLink).join('')}</ol>` : '')
+    + (gs.length ? `<h2>${T.game}</h2><ul class="games">${gs.map(([g, n]) => { const i = GAMES.findIndex(x => x[0] === g); return `<li><a data-game="${g}" href="https://www.gamepix.com/play/${g}" target="_blank" rel="noopener"><img alt="" src="https://img.gamepix.com/games/${g}/cover/${g}.png?w=640&ar=16:10"><b>${n}</b><p>${T.games[i]}</p><span class="bt neon">${T.playgame}</span></a></li>`; }).join('')}</ul>` : '');
+  b.innerHTML = html || `<p class="meta">${T.none}</p>`;
+}
 document.addEventListener('input', e => {
   if (e.target.id !== 'q') return;
-  const q = e.target.value.trim().toLowerCase(), k = e.target.dataset.k; if (k === 'drama' && !q) { const l = shelf(); $('#found').innerHTML = l.length ? grid(l) : `<p class="hook">${T.soon}</p>`; return; }
+  const q = e.target.value.trim().toLowerCase(), k = e.target.dataset.k; if (k === 'all') return findAll(q);
+  if (k === 'drama' && !q) { const l = shelf(); $('#found').innerHTML = l.length ? grid(l) : `<p class="hook">${T.soon}</p>`; return; }
   const l = (k === 'drama' ? [...list('drama'), ...list('film'), ...list('mini')] : list(k)).filter(v => [v.title, v.ch, v.ko, v.cast, v.by || ''].join(' ').toLowerCase().includes(q));
   $('#found').innerHTML = l.length ? grid(l) : `<p class="meta">${T.none}</p>`;
 });

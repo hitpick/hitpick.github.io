@@ -109,3 +109,6 @@ h1{margin:0;font-size:26px;line-height:1.15;font-weight:800;text-wrap:balance}h2
 #app:not(.fit) .nx{display:none}
 
 .tri{grid-template-columns:1.35fr 1.1fr .85fr}.tri button{font-size:16px;letter-spacing:-.5px;padding:0 2px;white-space:nowrap}.four{grid-template-columns:repeat(4,1fr)}
+
+.hr{display:flex;align-items:center;justify-self:end;gap:0}.sb{width:42px;height:44px;display:grid;place-items:center;color:#fff}.sb svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}.sb[aria-current] svg{stroke:#5fd6ff}#lang{max-width:68px}
+.sr h2{margin:22px 0 10px}.sr .tn{color:inherit;text-decoration:none}.sr .ms li{grid-template-columns:1fr}
