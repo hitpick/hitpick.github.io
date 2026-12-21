@@ -501,7 +501,8 @@ let songs = null, songsAt = null, mz = mem.get('mz', { k: 'v', v: 'so', a: 'en' 
 const loadSongs = () => songsAt ??= fetch(HP.base + 'music.json').then(r => { if (!r.ok) throw 0; return r.json(); }).then(d => { songs = d; }).catch(e => { songsAt = null; throw e; });
 const tune = r => ({ id: 'y-' + r[0], t: r[0], kind: 'song' });
 // 형님 노래는 20위 안에 한 곡 걸러 하나씩 들어간다
-const singList = () => { if (!songs) return []; const l = (songs[mz.k][mz[mz.k]] || []).filter(r => !bad.has('y-' + r[0]) && !hid.has(key(tune(r))) && !r[5]?.includes(HERE)); return mz.k === 'a' && /en|ko/.test(mz.a) ? [...OURS.flatMap((o, i) => [o, l[i]]).filter(Boolean), ...l.slice(OURS.length)] : l; };
+const singList = () => { if (!songs) return []; const l = (songs[mz.k][mz[mz.k]] || []).filter(r => !bad.has('y-' + r[0]) && !hid.has(key(tune(r))) && !r[5]?.includes(HERE)); if (mz.k === 'v' && mz.v !== 'so') { const r = [...l]; OURS.forEach((o, i) => r.splice(Math.min(r.length, AT[i] ?? r.length), 0, o)); return r; } return mz.k === 'a' && /en|ko/.test(mz.a) ? [...OURS.flatMap((o, i) => [o, l[i]]).filter(Boolean), ...l.slice(OURS.length)] : l; };
+const AT = [3, 11, 24, 45, 80, 130, 200, 300, 420, 560];   // 형님 노래: 뮤직비디오 칸마다 위·중간·아래에 골고루
 // 노래마다 자기 주소가 있다(music/번호/). 그 주소로 들어오면 그 노래가 맨 위에 온다
 let oneSong = '';
 const sid = r => mine1(r) ? 'sc' + r[0] : r[0], firstSong = l => { const i = l.findIndex(x => sid(x) === route.id); return i > 0 ? [l[i], ...l.slice(0, i), ...l.slice(i + 1)] : l; };
