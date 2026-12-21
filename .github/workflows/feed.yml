@@ -13,7 +13,7 @@ jobs:
       - run: curl -fsS --retry 3 "https://hitpick-api.hitpick.workers.dev/mini?full=$(date +%s)" -o mini.json && test $(stat -c%s mini.json) -gt 100000
       - run: |
           B=https://hitpick-api.hitpick.workers.dev/pool; : > pool.jsonl
-          for o in $(seq 0 3000 45000); do curl -fsS --retry 3 "$B?o=$o&x=$(date +%s)" -o p.json; n=$(jq length p.json); jq -c '.[]' p.json >> pool.jsonl; [ "$n" -lt 3000 ] && break; done
+          for o in $(seq 0 3000 300000); do curl -fsS --retry 3 "$B?o=$o&x=$(date +%s)" -o p.json; n=$(jq length p.json); jq -c '.[]' p.json >> pool.jsonl; [ "$n" -lt 3000 ] && break; done
           curl -fsS --retry 3 "$B?t=found&x=$(date +%s)" | jq -c '.[]' >> pool.jsonl; wc -l pool.jsonl; gzip -9f pool.jsonl; rm -f p.json
       - run: |
           git config user.name hitpick && git config user.email hitpick@users.noreply.github.com
