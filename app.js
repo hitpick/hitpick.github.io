@@ -283,8 +283,8 @@ const TR = (() => {
   const src = (r ? 'r:' + r : ref || app || (matchMedia('(display-mode:standalone)').matches ? 'app' : 'direct')).toLowerCase().slice(0, 60);
   let act = 0, since = document.hidden ? 0 : Date.now(), human = 0; const t0 = Date.now(), Q = [], W = { id: '', k: '', ti: '', s: 0, t: 0 };
   const secs = () => Math.round((act + (since ? Date.now() - since : 0)) / 1000);
-  const flush = end => { if (!Q.length && !end) return; const b = JSON.stringify({ sid, vis, lang, src, h: human, wd: +!!navigator.webdriver, s: secs(), end: +!!end, ev: Q.splice(0, 60) }); try { if (navigator.sendBeacon(HP.api + '/ev', b)) return; } catch {} fetch(HP.api + '/ev', { method: 'POST', body: b, keepalive: true }).catch(() => {}); };
-  const e = (k, a = '', n = 0, ti = '') => { Q.push([Math.round((Date.now() - t0) / 1000), k, String(a).slice(0, 90), Math.round(n), String(ti).slice(0, 80)]); if (Q.length >= 30) flush(); };
+  const flush = end => { if (!Q.length && !end) return; const b = JSON.stringify({ sid, vis, lang, src, h: human, wd: +!!navigator.webdriver, s: secs(), end: +!!end, ev: Q.splice(0, 40) }); try { if (navigator.sendBeacon(HP.api + '/ev', b)) return; } catch {} fetch(HP.api + '/ev', { method: 'POST', body: b, keepalive: true }).catch(() => {}); };
+  const e = (k, a = '', n = 0, ti = '') => { Q.push([Math.round((Date.now() - t0) / 1000), k, String(a).slice(0, 90), Math.round(n), String(ti).slice(0, 80)]); if (Q.length >= 15) flush(); };
   const endW = () => { if (!W.id) return; if (W.t) { W.s += (Date.now() - W.t) / 1000; W.t = 0; } if (W.s >= 1) e('watch', W.k + ':' + W.id, W.s, W.ti); W.id = ''; W.s = 0; };
   const w = (st, v) => { if (!v) return; const id = v.id || ''; if (W.id && W.id !== id) endW(); if (W.t) { W.s += (Date.now() - W.t) / 1000; W.t = 0; }
     if (st === 1) { if (!W.id) { W.id = id; W.k = v.kind || 'song'; W.ti = (typeof name === 'function' ? name(v) : '') || v.t || ''; e('play', W.k + ':' + id, 0, W.ti); } W.t = Date.now(); }
