@@ -281,7 +281,7 @@ const TR = (() => {
   if (ref === location.host) ref = '';
   const app = /Instagram/.test(ua) ? 'instagram.com' : /FBA[NV]/.test(ua) ? 'facebook.com' : /KAKAOTALK/.test(ua) ? 'kakao' : /\bLine\//.test(ua) ? 'line.me' : /TikTok|musical_ly|Bytedance/i.test(ua) ? 'tiktok.com' : /Telegram/.test(ua) ? 't.me' : /WhatsApp/.test(ua) ? 'whatsapp.com' : '';
   const src = (r ? 'r:' + r : ref || app || (matchMedia('(display-mode:standalone)').matches ? 'app' : 'direct')).toLowerCase().slice(0, 60);
-  let act = 0, since = document.hidden ? 0 : Date.now(), human = 0; const t0 = Date.now(), Q = [], W = { id: '', k: '', ti: '', s: 0, t: 0 };
+  let act = 0, since = document.hidden ? 0 : Date.now(), human = 0, t0 = Date.now(); try { t0 = +sessionStorage.getItem('hp_t0') || t0; sessionStorage.setItem('hp_t0', t0); act = +sessionStorage.getItem('hp_act') || 0; } catch {} const Q = [], W = { id: '', k: '', ti: '', s: 0, t: 0 };
   const secs = () => Math.round((act + (since ? Date.now() - since : 0)) / 1000);
   const flush = end => { if (!Q.length && !end) return; const b = JSON.stringify({ sid, vis, lang, src, h: human, wd: +!!navigator.webdriver, s: secs(), end: +!!end, ev: Q.splice(0, 40) }); try { if (navigator.sendBeacon(HP.api + '/ev', b)) return; } catch {} fetch(HP.api + '/ev', { method: 'POST', body: b, keepalive: true }).catch(() => {}); };
   const e = (k, a = '', n = 0, ti = '') => { Q.push([Math.round((Date.now() - t0) / 1000), k, String(a).slice(0, 90), Math.round(n), String(ti).slice(0, 80)]); if (Q.length >= 15) flush(); };
@@ -290,12 +290,12 @@ const TR = (() => {
     if (st === 1) { if (!W.id) { W.id = id; W.k = v.kind || 'song'; W.ti = (typeof name === 'function' ? name(v) : '') || v.t || ''; e('play', W.k + ':' + id, 0, W.ti); } W.t = Date.now(); }
     if (st === 0) endW(); };
   for (const x of ['pointerdown', 'scroll', 'keydown', 'touchstart', 'wheel']) addEventListener(x, () => { if (!human) { human = 1; e('human'); } }, { once: true, passive: true, capture: true });
-  document.addEventListener('click', ev => { const a = ev.target.closest('a,button'); if (!a) return; const d = a.dataset; e('tap', d.go || (Object.keys(d)[0] ? '[' + Object.keys(d)[0] + ']' : '') || a.getAttribute('aria-label') || a.textContent.trim().slice(0, 40)); }, true);
+  document.addEventListener('click', ev => { const a = ev.target.closest('a,button'); if (!a) return; const d = a.dataset; const g = d.go || ''; e('tap', g || (Object.keys(d)[0] ? '[' + Object.keys(d)[0] + ']' : '') || a.getAttribute('aria-label') || a.textContent.trim().slice(0, 40), 0, /^(d|music)\//.test(g) ? a.textContent.trim().replace(/\s+/g, ' ').slice(0, 70) : ''); }, true);
   document.addEventListener('visibilitychange', () => { if (document.hidden) { if (since) act += Date.now() - since; since = 0; if (W.t) { W.s += (Date.now() - W.t) / 1000; W.t = 0; } flush(); } else since = Date.now(); });
-  addEventListener('pagehide', () => { endW(); e('leave', '', secs()); flush(1); });
+  addEventListener('pagehide', () => { endW(); e('leave', '', secs()); try { sessionStorage.setItem('hp_act', secs() * 1000); } catch {} flush(1); });
   setInterval(() => flush(), 20000);
   e('open', location.pathname.replace(/^\/(hi|id|ko)\//, '/'));
-  return { e, w, page: () => { endW(); e('page', location.pathname.replace(/^\/(hi|id|ko)\//, '/')); }, song: (id, ti) => { endW(); W.id = id; W.k = 'song'; W.ti = ti || ''; e('play', 'song:' + id, 0, ti); W.t = Date.now(); } };
+  return { e, w, page: () => { endW(); const p = location.pathname.replace(/^\/(hi|id|ko)\//, '/'), l = Q[Q.length - 1]; if (l && l[1] === 'open' && l[2] === p) return; e('page', p); }, song: (id, ti) => { endW(); W.id = id; W.k = 'song'; W.ti = ti || ''; e('play', 'song:' + id, 0, ti); W.t = Date.now(); } };
 })();
 const played = v => { if (!told.has(v)) { told.add(v); hit({ v }); } };
 function visit() {
