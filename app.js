@@ -272,6 +272,31 @@ const tell = (v, code) => { const k = key(v) + code; if (!HP.api || told.has(k))
 if (!HP.preview && /^#(me|you)$/.test(location.hash)) { mem.set('me', location.hash === '#me'); addEventListener('load', () => toast(mem.get('me', false) ? '이제 이 폰은 세지 않습니다' : '이제 이 폰도 셉니다')); history.replaceState({}, '', location.pathname); }
 const mine = mem.get('me', false) || !!navigator.webdriver;
 const hit = b => { if (HP.api && !HP.preview && !mine) fetch(HP.api + '/hit', { method: 'POST', body: JSON.stringify({ lang, ...b }), keepalive: true }).catch(() => {}); };
+// 방문 기록: 한 번 들어온 것마다 어떤 화면을 열고 무엇을 누르고 몇 초 봤는지. 이름·인터넷 주소는 없다
+const TR = (() => {
+  const off = { e() {}, page() {}, w() {}, song() {} }; if (!HP.api || HP.preview || mine) return off;
+  let sid = '', vis = mem.get('vis', null); if (!vis) mem.set('vis', vis = crypto.randomUUID());
+  try { sid = sessionStorage.getItem('hp_sid'); if (!sid) sessionStorage.setItem('hp_sid', sid = crypto.randomUUID()); } catch { sid = crypto.randomUUID(); }
+  const q = new URLSearchParams(location.search), r = q.get('r') || q.get('utm_source'), ua = navigator.userAgent; let ref = ''; try { ref = new URL(document.referrer).host; } catch {}
+  if (ref === location.host) ref = '';
+  const app = /Instagram/.test(ua) ? 'instagram.com' : /FBA[NV]/.test(ua) ? 'facebook.com' : /KAKAOTALK/.test(ua) ? 'kakao' : /\bLine\//.test(ua) ? 'line.me' : /TikTok|musical_ly|Bytedance/i.test(ua) ? 'tiktok.com' : /Telegram/.test(ua) ? 't.me' : /WhatsApp/.test(ua) ? 'whatsapp.com' : '';
+  const src = (r ? 'r:' + r : ref || app || (matchMedia('(display-mode:standalone)').matches ? 'app' : 'direct')).toLowerCase().slice(0, 60);
+  let act = 0, since = document.hidden ? 0 : Date.now(), human = 0; const t0 = Date.now(), Q = [], W = { id: '', k: '', ti: '', s: 0, t: 0 };
+  const secs = () => Math.round((act + (since ? Date.now() - since : 0)) / 1000);
+  const flush = end => { if (!Q.length && !end) return; const b = JSON.stringify({ sid, vis, lang, src, h: human, wd: +!!navigator.webdriver, s: secs(), end: +!!end, ev: Q.splice(0, 60) }); try { if (navigator.sendBeacon(HP.api + '/ev', b)) return; } catch {} fetch(HP.api + '/ev', { method: 'POST', body: b, keepalive: true }).catch(() => {}); };
+  const e = (k, a = '', n = 0, ti = '') => { Q.push([Math.round((Date.now() - t0) / 1000), k, String(a).slice(0, 90), Math.round(n), String(ti).slice(0, 80)]); if (Q.length >= 30) flush(); };
+  const endW = () => { if (!W.id) return; if (W.t) { W.s += (Date.now() - W.t) / 1000; W.t = 0; } if (W.s >= 1) e('watch', W.k + ':' + W.id, W.s, W.ti); W.id = ''; W.s = 0; };
+  const w = (st, v) => { if (!v) return; const id = v.id || ''; if (W.id && W.id !== id) endW(); if (W.t) { W.s += (Date.now() - W.t) / 1000; W.t = 0; }
+    if (st === 1) { if (!W.id) { W.id = id; W.k = v.kind || 'song'; W.ti = (typeof name === 'function' ? name(v) : '') || v.t || ''; e('play', W.k + ':' + id, 0, W.ti); } W.t = Date.now(); }
+    if (st === 0) endW(); };
+  for (const x of ['pointerdown', 'scroll', 'keydown', 'touchstart', 'wheel']) addEventListener(x, () => { if (!human) { human = 1; e('human'); } }, { once: true, passive: true, capture: true });
+  document.addEventListener('click', ev => { const a = ev.target.closest('a,button'); if (!a) return; const d = a.dataset; e('tap', d.go || (Object.keys(d)[0] ? '[' + Object.keys(d)[0] + ']' : '') || a.getAttribute('aria-label') || a.textContent.trim().slice(0, 40)); }, true);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (since) act += Date.now() - since; since = 0; if (W.t) { W.s += (Date.now() - W.t) / 1000; W.t = 0; } flush(); } else since = Date.now(); });
+  addEventListener('pagehide', () => { endW(); e('leave', '', secs()); flush(1); });
+  setInterval(() => flush(), 20000);
+  e('open', location.pathname.replace(/^\/(hi|id|ko)\//, '/'));
+  return { e, w, page: () => { endW(); e('page', location.pathname.replace(/^\/(hi|id|ko)\//, '/')); }, song: (id, ti) => { endW(); W.id = id; W.k = 'song'; W.ti = ti || ''; e('play', 'song:' + id, 0, ti); W.t = Date.now(); } };
+})();
 const played = v => { if (!told.has(v)) { told.add(v); hit({ v }); } };
 function visit() {
   const day = new Date(Date.now() + 324e5).toISOString().slice(0, 10), last = mem.get('day', ''); let tab = ''; try { tab = sessionStorage.getItem('hp_day'); sessionStorage.setItem('hp_day', day); } catch {}
@@ -426,7 +451,7 @@ async function play(v, n = 0) {
   try { await api(); } catch { return fail(); }
   if (route.id !== v.id || !box.isConnected) return;
   player = new YT.Player(box.firstChild, { width: '100%', height: '100%', ...(v.list && (!v.v.length || at?.n) ? {} : { videoId: v.v[n] }), playerVars: vars, events: {
-    onStateChange: e => {
+    onStateChange: e => { TR.w(e.data, v);
       clearInterval(timer);
       const i = v.list ? Math.max(0, player.getPlaylistIndex?.() ?? 0) : n;
       if (e.data === 1) timer = setInterval(() => { const s = player.getCurrentTime(), d = player.getDuration(); if (first && s > 3) tell(v, 0); if (d > 600) mem.set('at_' + v.id, s / d > .95 ? null : { n: i, s }); }, 5000);
@@ -470,7 +495,7 @@ function makeFeed(v, begin) {
     const y = items[me.at];
     player = p = new YT.Player(holder.firstChild, { width: '100%', height: '100%', videoId: y.v[0], playerVars: { autoplay: 1, playsinline: 1, fs: phone() ? 0 : 1, rel: 0, hl: lang, cc_lang_pref: lang, origin: location.origin, start: Math.floor(mem.get('at_' + y.id, null)?.s || 0) }, events: {
       onReady: () => { ready = true; size(); if (items[me.at] !== y) load(); },
-      onStateChange: e => { clearInterval(timer); const c = items[me.at];
+      onStateChange: e => { clearInterval(timer); const c = items[me.at]; TR.w(e.data, c);
         if (e.data === 1) timer = setInterval(() => { const s = player.getCurrentTime(), d = player.getDuration(); if (s > 3) tell(c, 0); if (d > 600) mem.set('at_' + c.id, s / d > .95 ? null : { n: 0, s }); }, 4000);
         if (e.data === 0) next(); },
       onError: e => { const c = items[me.at]; if ([100, 101, 150].includes(e.data)) { bad.add(c.id); mem.set('bad', [...bad]); tell(c, e.data); } next(); },
@@ -531,7 +556,7 @@ async function song(i, tap) {
   const now = () => mq[mi];
   player = myt = new YT.Player(b.querySelector('.my>div'), { width: '100%', height: '100%', videoId: r[0], playerVars: { autoplay: 1, playsinline: 1, fs: phone() ? 0 : 1, rel: 0, hl: lang, origin: location.origin }, events: {
     onReady: () => { mytOk = true; size(); const n = now(); if (n && !mine1(n) && n[0] !== r[0]) myt.loadVideoById(n[0]); },
-    onStateChange: e => { clearInterval(timer); if (e.data === 1) timer = setInterval(() => { const n = now(); if (n && !mine1(n) && myt.getCurrentTime() > 3) tell(tune(n), 0); }, 4000); if (e.data === 0) nextSong(); },
+    onStateChange: e => { { const n = now(); if (n) TR.w(e.data, tune(n)); } clearInterval(timer); if (e.data === 1) timer = setInterval(() => { const n = now(); if (n && !mine1(n) && myt.getCurrentTime() > 3) tell(tune(n), 0); }, 4000); if (e.data === 0) nextSong(); },
     onError: e => { const n = now(); if (!n || mine1(n)) return; if ([100, 101, 150].includes(e.data)) { const v = tune(n); bad.add(v.id); mem.set('bad', [...bad]); tell(v, e.data); } nextSong(); },
     onAutoplayBlocked: () => { myt.mute(); myt.playVideo(); }
   } });
@@ -545,7 +570,7 @@ async function songReady() {
     const ids = () => w.getSounds(l => { if (!live() || !l?.length) return; scIds = l.map(x => x.id); scGo(); });
     w.bind(E.READY, ids); ids();
     w.bind(E.FINISH, () => { if (live() && scWant) nextSong(); });
-    w.bind(E.PLAY, () => w.getCurrentSound(s => { if (!live() || !s) return; if (!scWant) return w.pause(); if (s.id !== scWant) return; played('song~' + s.id); }));
+    w.bind(E.PLAY, () => w.getCurrentSound(s => { if (!live() || !s) return; if (!scWant) return w.pause(); if (s.id !== scWant) return; played('song~' + s.id); TR.song(String(s.id), s.title); }));
   } catch {}
 }
 const musicTabs = () => `<div class="two"><button data-mk="v" aria-pressed="${mz.k === 'v'}">${T.mv}</button><button data-mk="a" aria-pressed="${mz.k === 'a'}">${T.ma}</button></div><div class="five">${SING.slice(mz.k === 'a' ? 1 : 0).map(c => `<button data-mt="${c}" aria-pressed="${mz[mz.k] === c}">${SINGN[c]}</button>`).join('')}</div>`;
@@ -624,7 +649,7 @@ ${v.by ? `<p class="meta">${esc(v.by)}</p>` : ''}<p class="meta">YouTube · ${es
 let auto = false;
 const TRY = true;   // 2026-12-20 형님 지시: 올리면 위 영상이, 내리면 아래 영상이 커지는 첫 화면
 function show() {
-  stop(); songEnd(); fit = 'tall'; anew = true; $('#app').classList.remove('fit'); route = read(); if (!pages[route.page] && route.page !== 'home') route = { page: 'home' };
+  stop(); songEnd(); fit = 'tall'; anew = true; $('#app').classList.remove('fit'); route = read(); if (!pages[route.page] && route.page !== 'home') route = { page: 'home' }; TR.page();
   const home = route.page === 'home', view = $('#view');
   $('#board').hidden = !home; view.hidden = home;
   if (home) { view.innerHTML = ''; if (!board) start(); } else { view.innerHTML = pages[route.page](route.id); view.scrollTop = 0; }
