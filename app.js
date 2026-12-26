@@ -274,7 +274,7 @@ const mine = mem.get('me', false) || !!navigator.webdriver;
 const hit = b => { if (HP.api && !HP.preview && !mine) fetch(HP.api + '/hit', { method: 'POST', body: JSON.stringify({ lang, ...b }), keepalive: true }).catch(() => {}); };
 // 방문 기록: 한 번 들어온 것마다 어떤 화면을 열고 무엇을 누르고 몇 초 봤는지. 이름·인터넷 주소는 없다
 const TR = (() => {
-  const off = { e() {}, page() {}, w() {}, song() {} }; if (!HP.api || HP.preview || mine) return off;
+  const off = { e() {}, page() {}, w() {}, song() {} }; if (!HP.api || HP.preview || mem.get('me', false)) return off;
   let sid = '', vis = mem.get('vis', null); if (!vis) mem.set('vis', vis = crypto.randomUUID());
   try { sid = sessionStorage.getItem('hp_sid'); if (!sid) sessionStorage.setItem('hp_sid', sid = crypto.randomUUID()); } catch { sid = crypto.randomUUID(); }
   const q = new URLSearchParams(location.search), r = q.get('r') || q.get('utm_source'), ua = navigator.userAgent; let ref = ''; try { ref = new URL(document.referrer).host; } catch {}
