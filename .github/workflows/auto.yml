@@ -43,6 +43,7 @@ jobs:
           BEFORE=$(git rev-parse HEAD)
           git config user.name hitpick && git config user.email hitpick@users.noreply.github.com
           git add -A && git commit -qm "auto $(date -u +%F): 뜨는 쇼츠·동영상 교체" && git push -q origin main || { echo "사이트 바뀐 것 없음"; exit 0; }
+          set +e   # 검색 사이트에 알리는 것은 실패해도 괜찮다
           git -c core.quotePath=false diff --name-only --no-renames --diff-filter=AM "$BEFORE" HEAD | python3 .github/ping.py > /tmp/ping.json
           [ -s /tmp/ping.json ] && sleep 120 && for h in api.indexnow.org searchadvisor.naver.com; do curl -sS -m 60 -o /dev/null -w "$h %{http_code}\n" -H 'content-type: application/json; charset=utf-8' --data-binary @/tmp/ping.json "https://$h/indexnow" || true; done || true"
       - name: save
