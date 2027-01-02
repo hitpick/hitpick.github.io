@@ -4,3 +4,4 @@ api/
 __pycache__/
 hotdata.json
 mini.new
+build.log
