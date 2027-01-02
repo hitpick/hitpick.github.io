@@ -1,0 +1,52 @@
+# 매일 저절로: 뜨는 쇼츠·동영상 다시 고르기 → 사라진 영상 빼기 → 숏폼 드라마 새로 받기 → 사이트 다시 만들어 올리기
+name: auto
+on:
+  schedule:
+    - cron: '17 21 * * *'   # 매일 한국 시각 아침 6시 17분
+  workflow_dispatch:
+  push:
+    branches: [build]
+    paths: ['run.txt']
+permissions:
+  contents: write
+concurrency:
+  group: auto
+  cancel-in-progress: false
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: build, path: b }
+      - uses: actions/checkout@v4
+        with: { ref: main, path: site }
+      - name: pick
+        run: |
+          cd b
+          curl -fsS --retry 3 "https://hitpick-api.hitpick.workers.dev/hotdata.json?x=$(date +%s)" -o hotdata.json
+          curl -fsS --retry 3 "https://hitpick-api.hitpick.workers.dev/mini?full=$(date +%s)" -o mini.new && [ $(stat -c%s mini.new) -gt 100000 ] && mv mini.new mini.json || echo "숏폼 드라마 목록은 그대로"
+          python3 pickauto.py hotdata.json || echo "이번에는 쇼츠·동영상을 바꾸지 않음"
+          python3 check_dead.py
+      - name: build
+        run: |
+          cd b
+          API=https://hitpick-api.hitpick.workers.dev VAPID=BIs-vFQ2BqaoMpfYmC_ufuIPQ48rLRhJMxBTcu2bSlXMowoR3RrgkiemxEoNOBuZyMYnvnQ-0WEyjvsGIQRb-e4 SITE=https://hitpick.github.io OPEN=1 python3 build.py > /dev/null
+          python3 links.py | tail -1
+      - name: publish
+        run: |
+          cd site
+          find . -mindepth 1 -maxdepth 1 ! -name .git ! -name .github ! -name README.md ! -name .nojekyll -exec rm -rf {} +
+          cp -r ../b/dist/. .
+          (cd ../b && OUT=../site/check.html python3 check.py)
+          python3 .github/seo.py > /dev/null   # 검색용 제목·설명 채우기(seo 설정과 같은 것)
+          BEFORE=$(git rev-parse HEAD)
+          git config user.name hitpick && git config user.email hitpick@users.noreply.github.com
+          git add -A && git commit -qm "auto $(date -u +%F): 뜨는 쇼츠·동영상 교체" && git push -q origin main || { echo "사이트 바뀐 것 없음"; exit 0; }
+          git -c core.quotePath=false diff --name-only --no-renames --diff-filter=AM "$BEFORE" HEAD | python3 .github/ping.py > /tmp/ping.json
+          [ -s /tmp/ping.json ] && sleep 120 && for h in api.indexnow.org searchadvisor.naver.com; do curl -sS -m 60 -o /dev/null -w "$h %{http_code}\n" -H 'content-type: application/json; charset=utf-8' --data-binary @/tmp/ping.json "https://$h/indexnow" || true; done || true"
+      - name: save
+        run: |
+          cd b && rm -f hotdata.json mini.new
+          git config user.name hitpick && git config user.email hitpick@users.noreply.github.com
+          git add -A && git commit -qm "auto $(date -u +%F)" && git push -q origin build || echo "고른 목록 바뀐 것 없음"
