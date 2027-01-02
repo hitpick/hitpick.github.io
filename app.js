@@ -646,14 +646,14 @@ ${v.by ? `<p class="meta">${esc(v.by)}</p>` : ''}<p class="meta">YouTube · ${es
   music: () => `<div class="pad"><h1 hidden>${T.music}</h1>${songBox()}<div id="mus"></div></div>`,
   games: () => `<div class="pad"><h1>${T.game}</h1><ul class="games">${GAMES.map(([s, n], i) => `<li><a data-game="${s}" href="https://www.gamepix.com/play/${s}" target="_blank" rel="noopener"><img alt="" src="https://img.gamepix.com/games/${s}/cover/${s}.png?w=640&ar=16:10"><b>${n}</b><p>${T.games[i]}</p><span class="bt neon">${T.playgame}</span></a></li>`).join('')}</ul></div>`
 };
-let auto = false;
+let auto = false; const FIRST = [location.pathname, document.title];   // 처음 연 쪽의 제목은 그대로 둔다
 const TRY = true;   // 2026-12-20 형님 지시: 올리면 위 영상이, 내리면 아래 영상이 커지는 첫 화면
 function show() {
   stop(); songEnd(); fit = 'tall'; anew = true; $('#app').classList.remove('fit'); route = read(); if (!pages[route.page] && route.page !== 'home') route = { page: 'home' }; TR.page();
   const home = route.page === 'home', view = $('#view');
   $('#board').hidden = !home; view.hidden = home;
   if (home) { view.innerHTML = ''; if (!board) start(); } else { view.innerHTML = pages[route.page](route.id); view.scrollTop = 0; }
-  if (auto || HP.preview) document.title = route.page === 'd' && byId[route.id] ? `${name(byId[route.id])} | HitPick` : 'HitPick';
+  if (auto || HP.preview) document.title = location.pathname === FIRST[0] ? FIRST[1] : route.page === 'd' && byId[route.id] ? `${name(byId[route.id])} | HitPick` : 'HitPick';
   document.querySelectorAll('nav [data-go],.go2 a,.sb').forEach(a => a.toggleAttribute('aria-current', a.dataset.go === ({ stars: 'dramas', movies: 'dramas', d: { video: 'videos', short: 'shorts' }[byId[route.id]?.kind] || 'dramas' }[route.page] || route.page) + '/'));
   const flow = route.page === 'd' && flows(byId[route.id]); $('#app').classList.toggle('flow', flow);
   if (route.page === 'music') { musicDraw(); songReady(); }

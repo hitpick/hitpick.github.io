@@ -1,0 +1,25 @@
+name: seo
+on:
+  push:
+    branches: [main]
+    paths: ['**/index.html', 'sitemap.xml', 'data-*.js', '.github/seo.py', '.github/workflows/seo.yml']
+permissions:
+  contents: write
+concurrency: seo
+jobs:
+  seo:
+    runs-on: ubuntu-latest
+    env:
+      BEFORE: ${{ github.event.before }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 .github/seo.py
+      - run: |
+          git config user.name hitpick; git config user.email hitpick@users.noreply.github.com
+          git add -u
+          if ! git diff --cached --quiet; then git commit -qm "search pages"; git pull -q --rebase; git push -q; fi
+          git fetch -q --depth=1 origin "$BEFORE"
+          git -c core.quotePath=false diff --name-only --no-renames --diff-filter=AM "$BEFORE" HEAD | python3 .github/ping.py > /tmp/ping.json
+          [ -s /tmp/ping.json ] || exit 0
+          sleep 180
+          for h in api.indexnow.org searchadvisor.naver.com; do curl -sS -m 60 -o /dev/null -w "$h %{http_code}\n" -H 'content-type: application/json; charset=utf-8' --data-binary @/tmp/ping.json "https://$h/indexnow" || true; done
