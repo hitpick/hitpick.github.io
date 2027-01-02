@@ -25,13 +25,13 @@ jobs:
         run: |
           cd b
           curl -fsS --retry 3 "https://hitpick-api.hitpick.workers.dev/hotdata.json?x=$(date +%s)" -o hotdata.json
-          curl -fsS --retry 3 "https://hitpick-api.hitpick.workers.dev/mini?full=$(date +%s)" -o mini.new && [ $(stat -c%s mini.new) -gt 100000 ] && mv mini.new mini.json || echo "숏폼 드라마 목록은 그대로"
-          python3 pickauto.py hotdata.json || echo "이번에는 쇼츠·동영상을 바꾸지 않음"
-          python3 check_dead.py
+          curl -fsS --retry 3 "https://hitpick-api.hitpick.workers.dev/mini?full=$(date +%s)" -o mini.new && [ $(stat -c%s mini.new) -gt 100000 ] && python3 -c "import json;m=json.load(open('mini.new'));json.dump([x[:6]+x[7:10]+[x[6]] for x in m],open('mini.json','w'),ensure_ascii=False)" || echo "숏폼 드라마 목록은 그대로"
+          python3 pickauto.py hotdata.json > pick.log 2>&1 || true; cat pick.log
+          python3 check_dead.py 2>&1 | tee -a pick.log
       - name: build
         run: |
           cd b
-          API=https://hitpick-api.hitpick.workers.dev VAPID=BIs-vFQ2BqaoMpfYmC_ufuIPQ48rLRhJMxBTcu2bSlXMowoR3RrgkiemxEoNOBuZyMYnvnQ-0WEyjvsGIQRb-e4 SITE=https://hitpick.github.io OPEN=1 python3 build.py > /dev/null
+          API=https://hitpick-api.hitpick.workers.dev VAPID=BIs-vFQ2BqaoMpfYmC_ufuIPQ48rLRhJMxBTcu2bSlXMowoR3RrgkiemxEoNOBuZyMYnvnQ-0WEyjvsGIQRb-e4 SITE=https://hitpick.github.io OPEN=1 python3 build.py > build.log 2>&1 || { echo '```' >> $GITHUB_STEP_SUMMARY; tail -25 build.log >> $GITHUB_STEP_SUMMARY; echo '```' >> $GITHUB_STEP_SUMMARY; exit 1; }
           python3 links.py | tail -1
       - name: publish
         run: |
@@ -47,6 +47,13 @@ jobs:
           [ -s /tmp/ping.json ] && sleep 120 && for h in api.indexnow.org searchadvisor.naver.com; do curl -sS -m 60 -o /dev/null -w "$h %{http_code}\n" -H 'content-type: application/json; charset=utf-8' --data-binary @/tmp/ping.json "https://$h/indexnow" || true; done || true"
       - name: save
         run: |
-          cd b && rm -f hotdata.json mini.new
+          cd b && rm -f hotdata.json mini.new build.log pick.log
           git config user.name hitpick && git config user.email hitpick@users.noreply.github.com
           git add -A && git commit -qm "auto $(date -u +%F)" && git push -q origin build || echo "고른 목록 바뀐 것 없음"
+      - name: report
+        if: failure()
+        run: |
+          cd b && git fetch -q origin build && git checkout -q -f origin/build -B fail
+          { date -u; cat pick.log build.log 2>/dev/null | tail -60; } > last_fail.txt
+          git config user.name hitpick && git config user.email hitpick@users.noreply.github.com
+          git add -f last_fail.txt && git commit -qm "실패 기록" && git push -q -f origin fail
