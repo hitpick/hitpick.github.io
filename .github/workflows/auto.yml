@@ -39,8 +39,12 @@ jobs:
           find . -mindepth 1 -maxdepth 1 ! -name .git ! -name .github ! -name README.md ! -name .nojekyll -exec rm -rf {} +
           cp -r ../b/dist/. .
           (cd ../b && OUT=../site/check.html python3 check.py)
+          python3 .github/seo.py > /dev/null   # 검색용 제목·설명 채우기(seo 설정과 같은 것)
+          BEFORE=$(git rev-parse HEAD)
           git config user.name hitpick && git config user.email hitpick@users.noreply.github.com
-          git add -A && git commit -qm "auto $(date -u +%F): 뜨는 쇼츠·동영상 교체" && git push -q origin main || echo "사이트 바뀐 것 없음"
+          git add -A && git commit -qm "auto $(date -u +%F): 뜨는 쇼츠·동영상 교체" && git push -q origin main || { echo "사이트 바뀐 것 없음"; exit 0; }
+          git -c core.quotePath=false diff --name-only --no-renames --diff-filter=AM "$BEFORE" HEAD | python3 .github/ping.py > /tmp/ping.json
+          [ -s /tmp/ping.json ] && sleep 120 && for h in api.indexnow.org searchadvisor.naver.com; do curl -sS -m 60 -o /dev/null -w "$h %{http_code}\n" -H 'content-type: application/json; charset=utf-8' --data-binary @/tmp/ping.json "https://$h/indexnow" || true; done || true"
       - name: save
         run: |
           cd b && rm -f hotdata.json mini.new
