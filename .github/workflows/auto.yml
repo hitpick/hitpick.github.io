@@ -36,7 +36,7 @@ jobs:
       - name: publish
         run: |
           cd site
-          find . -mindepth 1 -maxdepth 1 ! -name .git ! -name README.md ! -name .nojekyll -exec rm -rf {} +
+          find . -mindepth 1 -maxdepth 1 ! -name .git ! -name .github ! -name README.md ! -name .nojekyll -exec rm -rf {} +
           cp -r ../b/dist/. .
           (cd ../b && OUT=../site/check.html python3 check.py)
           git config user.name hitpick && git config user.email hitpick@users.noreply.github.com
