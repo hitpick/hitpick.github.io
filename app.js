@@ -646,14 +646,14 @@ ${v.by ? `<p class="meta">${esc(v.by)}</p>` : ''}<p class="meta">YouTube · ${es
   music: () => `<div class="pad"><h1 hidden>${T.music}</h1>${songBox()}<div id="mus"></div></div>`,
   games: () => `<div class="pad"><h1>${T.game}</h1><ul class="games">${GAMES.map(([s, n], i) => `<li><a data-game="${s}" href="https://www.gamepix.com/play/${s}" target="_blank" rel="noopener"><img alt="" src="https://img.gamepix.com/games/${s}/cover/${s}.png?w=640&ar=16:10"><b>${n}</b><p>${T.games[i]}</p><span class="bt neon">${T.playgame}</span></a></li>`).join('')}</ul></div>`
 };
-let auto = false; const FIRST = [location.pathname, document.title];   // 처음 연 쪽의 제목은 그대로 둔다
+let auto = false;
 const TRY = true;   // 2026-12-20 형님 지시: 올리면 위 영상이, 내리면 아래 영상이 커지는 첫 화면
 function show() {
   stop(); songEnd(); fit = 'tall'; anew = true; $('#app').classList.remove('fit'); route = read(); if (!pages[route.page] && route.page !== 'home') route = { page: 'home' }; TR.page();
   const home = route.page === 'home', view = $('#view');
   $('#board').hidden = !home; view.hidden = home;
   if (home) { view.innerHTML = ''; if (!board) start(); } else { view.innerHTML = pages[route.page](route.id); view.scrollTop = 0; }
-  if (auto || HP.preview) document.title = location.pathname === FIRST[0] ? FIRST[1] : route.page === 'd' && byId[route.id] ? `${name(byId[route.id])} | HitPick` : 'HitPick';
+  if (auto || HP.preview) document.title = route.page === 'd' && byId[route.id] ? `${name(byId[route.id])} | HitPick` : 'HitPick';
   document.querySelectorAll('nav [data-go],.go2 a,.sb').forEach(a => a.toggleAttribute('aria-current', a.dataset.go === ({ stars: 'dramas', movies: 'dramas', d: { video: 'videos', short: 'shorts' }[byId[route.id]?.kind] || 'dramas' }[route.page] || route.page) + '/'));
   const flow = route.page === 'd' && flows(byId[route.id]); $('#app').classList.toggle('flow', flow);
   if (route.page === 'music') { musicDraw(); songReady(); }
@@ -728,7 +728,7 @@ document.addEventListener('click', async e => {
   if (sb) { if (mem.get('sub', 0)) return panel(); sb.disabled = true; try { await post('/sub'); mem.set('sub', {}); mark(); panel(1); } catch { sb.disabled = false; toast(T.neterr); } return; }
   const cb = e.target.closest('[data-cc]'); if (cb) return pickCc(cb.dataset.cc); const fb = e.target.closest('[data-fc]'); if (fb) return pickFc(fb.dataset.fc);
   if (e.target.closest('[data-play]')) return feed ? feed.play() : play(v);
-  const gm = e.target.closest('[data-game]'); if (gm) played('game~' + gm.dataset.game);
+  const gm = e.target.closest('[data-game]'); if (gm) { played('game~' + gm.dataset.game); TR.e('play', 'game:' + gm.dataset.game, 0, (GAMES.find(g => g[0] === gm.dataset.game) || [])[1] || gm.dataset.game); }
   if (e.target.closest('[data-nextsong]')) return nextSong();
   const tn = e.target.closest('[data-tune]'); if (tn) return song(+tn.dataset.tune, 1);
   const kp = e.target.closest('[data-keep]'); if (kp) { const r = mq[+kp.dataset.keep], on = !kept(r); mem.set('msave', on ? [r, ...mem.get('msave', [])] : mem.get('msave', []).filter(x => x[0] !== r[0])); kp.setAttribute('aria-pressed', on); return toast(on ? T.saved : T.unsaved); }
