@@ -1,0 +1,5 @@
+src=open('shot4.py').read(); i=src.index("    c,g=page(375,700); g.goto")
+exec(compile(src[:i]+"""    c,g=page(387,751,'Asia/Seoul'); g.goto('http://localhost:8123/ko/d/winter-sonata/'); g.wait_for_timeout(300); g.click('[data-play]'); g.wait_for_timeout(600); g.locator('[data-part="30"]').click(); g.wait_for_timeout(500); print(g.evaluate('__p.videoId'), g.locator('.parts button').count()); g.screenshot(path='/tmp/ws.png')
+    g.goto('http://localhost:8123/ko/dramas/'); g.wait_for_timeout(400); g.screenshot(path='/tmp/ws2.png'); print(er); b.close()
+s.terminate(); s2.terminate()
+""",'x','exec'))

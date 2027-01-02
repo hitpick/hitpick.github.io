@@ -1,0 +1,7 @@
+dist/
+preview/
+api/
+gh/
+__pycache__/
+hotdata.json
+mini.new

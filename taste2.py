@@ -1,0 +1,6 @@
+src=open('shot4.py').read().replace("getCurrentTime:()=>30,getDuration:()=>4000","getCurrentTime:()=>30,getPlayerState:()=>1,getDuration:()=>60")
+i=src.index("    c,g=page(375,700); g.goto")
+exec(compile(src[:i]+"""    c,g=page(387,751,'Asia/Seoul'); g.goto('http://localhost:8123/ko/shorts/'); g.wait_for_timeout(300); g.click('#found li:nth-child(1) a'); g.wait_for_timeout(1200); swipe(c,g,150,300); g.wait_for_timeout(200); print('1s skip',g.evaluate('localStorage.hp_taste'))
+    g.evaluate("[...document.querySelectorAll('.sl')][1].querySelector('[data-save]').click()"); print('save',g.evaluate('localStorage.hp_taste')); print(er); b.close()
+s.terminate(); s2.terminate()
+""",'t','exec'))
