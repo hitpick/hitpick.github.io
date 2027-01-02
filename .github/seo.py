@@ -63,6 +63,11 @@ def nav(h, l):                                                 # 스크립트 �
     return re.sub(r'data-go="([a-z/]*)" href="[^"]*"', lambda m: f'data-go="{m[1]}" href="/{pre(l)}{m[1]}"', h)
 
 old = {u: m for u, m in re.findall(r'<url><loc>([^<]*)</loc>(?:<lastmod>([^<]*)</lastmod>)?', open('sitemap.xml').read())}
+VENUE = {x[0]: x[2] for g in json.load(open('music.json'))['v'].values() for x in g if len(x) > 2 and x[2]}   # 노래 영상의 무대 이름
+def share(h, l):                                               # 대표 그림이 없는 쪽에는 HitPick 그림
+    if re.search(r'property="og:image" content="(?!https://hitpick\.github\.io/share-)', h): return h
+    h = re.sub(r'<meta property="og:image(?::\w+)?" content="[^"]*">', '', h)
+    return h.replace('<meta name="twitter:card"', f'<meta property="og:image" content="{S}share-{l}.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card"', 1)
 byid = {l: {v['id']: v for v in DATA[l]['data']} for l in LANGS}
 out, changed = [], []
 for loc in old:
@@ -92,9 +97,12 @@ for loc in old:
         video = (yt, name, d, secs(n))
     elif seg[0] == 'music' and seg[1]:
         name = h1(h); by = unescape(re.search(r'<p class="meta">(.*?)</p>', h)[1]) if '<p class="meta">' in h else ''
+        spot = VENUE.get(seg[1], ''); full = f'{name} - {by}' if by else name
+        if spot and spot not in full: full += f' ({spot})'
+        h = head(h, full, None, None)
         ld = {'@type': 'MusicRecording', 'name': name, 'url': S + u}
         if by: ld['byArtist'] = {'@type': 'MusicGroup', 'name': by}
-        h = ldjson(h, [ld, crumbs(l, (T['music'], 'music/'), (name, p))]); video = (seg[1], f'{name} - {by}' if by else name, unescape(re.search(r'name="description" content="([^"]*)"', h)[1]), 0)
+        h = ldjson(h, [ld, crumbs(l, (T['music'], 'music/'), (name, p))]); video = (seg[1], full, unescape(re.search(r'name="description" content="([^"]*)"', h)[1]), 0)
     elif seg[0] == 'stars' and seg[1]:
         name = h1(h); ds = [unescape(x) for x in re.findall(r'<b>(.*?)</b>', view(h)[2])]; t, d = STAR[l]
         h = head(h, t.format(name), d.format(name, ', '.join(ds)), [{'@type': 'Person', 'name': name, 'url': S + u}, crumbs(l, (T['stars'], 'stars/'), (name, p))])
@@ -110,7 +118,9 @@ for loc in old:
         t, d = LIST[p][l]; n = view(h)[2].count('<li>')
         h = head(h, t, d.format(n=n), [crumbs(l, (T[{'dramas/': 'drama', 'movies/': 'film', 'videos/': 'video', 'shorts/': 'short'}.get(p, p[:-1])], p))])
     elif p == '': h = ldjson(h, [{'@type': 'WebSite', 'name': 'HitPick', 'url': S + u, 'inLanguage': l}])
-    h = nav(h, l)
+    if p == 'dramas/':
+        h = re.sub(r'<li data-seo>.*?</li>', '', h); h = h.replace('<ul class="who">', '<ul class="who">' + ''.join(f'<li data-seo><a href="/{pre(l)}{a}">{E(T[k])}</a></li>' for a, k in [('movies/', 'film'), ('stars/', 'stars')]), 1)
+    h = share(nav(h, l), l)
     if h != was: open(u + 'index.html', 'w').write(h); changed.append(loc)
     mod = TODAY if h != was else old[loc]; x = f'<url><loc>{loc}</loc>' + (f'<lastmod>{mod}</lastmod>' if mod else '')
     if video:
