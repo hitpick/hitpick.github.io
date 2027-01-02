@@ -1,0 +1,20 @@
+Sat Jan  2 14:37:03 UTC 2027
+뜨는 채널 31 쇼츠 74 동영상 37
+음악 새로 넣음 2
+사라진 영상 0 / 113
+en {'IN': 55, 'ID': 47, 'PH': 47, 'US': 61, 'KR': 32}
+hi {'IN': 55, 'ID': 47, 'PH': 47, 'US': 61, 'KR': 32}
+id {'IN': 55, 'ID': 47, 'PH': 47, 'US': 61, 'KR': 32}
+ko {'IN': 51, 'ID': 51, 'PH': 51, 'US': 74, 'KR': 75}
+send 인도 [('숏폼드라마', 60), ('영화', 60), ('유명 드라마', 55), ('쇼츠', 40), ('음악', 88)]
+send 인도네시아 [('숏폼드라마', 49), ('영화', 60), ('유명 드라마', 47), ('쇼츠', 40), ('음악', 89)]
+send 필리핀·영어권 [('숏폼드라마', 60), ('영화', 72), ('유명 드라마', 39), ('쇼츠', 40), ('음악', 89)]
+send 일본 [('숏폼드라마', 28), ('영화', 4), ('유명 드라마', 51), ('음악', 90)]
+send 한국 [('숏폼드라마', 60), ('영화', 4), ('유명 드라마', 71), ('쇼츠', 40), ('음악', 85)]
+picks en 24
+picks hi 24
+picks id 24
+picks ko 23
+
+{'en': 271, 'hi': 271, 'id': 271, 'ko': 267} works 2494 urls
+Counter({'full': 67, 'hit': 35, 'star': 29, 'fun': 16, 'pick': 12, 'short': 8, 'hidden': 4}) Counter({'Shemaroo Movies': 41, 'KBS Drama': 26, 'SBS 빽드': 26, 'Goldmines Movies': 19, 'VIVA Films': 16, '옛드 (MBC)': 13, 'Peter': 12, 'Guga': 7, 'Girl With The Dogs': 7, 'Joshua Weissman': 5, '뮤드': 4, 'Tyler & Snowi': 4, 'Steve Mould': 4, 'Halo Budi': 4, '한국고전영화 Korean Classic Film': 4, 'MrBeast': 3, 'Khaby. Lame': 3, 'Della Septiani': 3, 'Wian': 3, 'Nazmeen Sulde': 3, 'Max Klymenko': 3, 'RDCworld1': 3, 'el prana': 3, 'SBS Catch': 2, 'TripleY222 & Tarran D': 2, 'Guru Dwivedi': 2, 'The Smily Fam': 2, 'Dramebaaz Rakhi': 2, 'LouisAyy': 2, 'Miftah & Tiwi': 2, 'Harry Fr': 2, 'Sahil Khan NT': 2, 'MrDSAY': 2, 'Karimi sw': 2, 'Yaariyan Official': 2, 'Crazy Raghu': 2, 'MrBeast 2': 2, 'Joma Tech': 2, 'YOGI BOLTA HAI': 2, 'YTKISS': 1, '디글 (tvN)': 1, 'KBS Drama Classic': 1, 'JTBC 또 봐야지': 1, 'VITMI': 1, 'Keshav Shashi Vlogs': 1, 'Jynxzi': 1, 'Justin Flom': 1, 'Red Bull': 1, 'Max the Meat Guy': 1, 'colinfurze': 1, 'Zach King': 1, 'Neetu Bisht': 1, 'Mythpat': 1, '휴지통': 1, 'Sie EM': 1, 'Integza': 1, 'Nick DiGiovanni': 1, 'Movie Central': 1})
